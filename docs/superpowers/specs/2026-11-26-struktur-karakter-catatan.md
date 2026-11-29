@@ -43,3 +43,14 @@ Permintaan:
 
 ## Cara pasang
 Unzip `struktur-karakter.zip` → `npm install && npm run build` → commit & push. Tidak ada SQL.
+
+## Pembaruan 29 Nov 2026 — karakter Owner Riza & Tryan
+- **Masalah:** kartu Owner Riza & Tryan hanya menampilkan huruf awal. Data karyawannya ada dan berfoto, tetapi namanya "RIZZA MAULANA" dan "TRYAN PERMANA" tanpa panggilan, sedangkan nama di kartu "Riza" dan "Tryan". Pencocokan lama hanya menerima nama yang persis sama.
+- **Perbaikan** (`src/lib/struktur/karakter.ts`, tanpa SQL dan tanpa mengubah data):
+  - Setelah pencocokan tepat gagal, nama kartu dicocokkan secara longgar ke **satu kata** nama/panggilan karyawan, atau ke nama lengkap, dengan huruf kembar dianggap satu ("Riza" = "RIZZA", "Tryan" = "TRYAN PERMANA").
+  - Kata < 3 huruf tidak dipakai.
+  - Kata milik lebih dari satu karyawan (mis. "Maulana", dipakai 3 orang) diabaikan.
+- **Diuji:**
+  - unit 5/5, termasuk daftar nama karyawan produksi: Riza → RIZZA MAULANA, Tryan → TRYAN PERMANA; Dea, Vrgi, Sayyid, Anin, Eko, Jo, Syahrul tetap ke orang yang sama;
+  - uji tampilan 65/65 di tema gelap & Neo-Brutal.
+- Agar pasti, isi **panggilan** di halaman Karyawan (mis. "Riza", "Tryan"). Pencocokan tepat selalu didahulukan.
