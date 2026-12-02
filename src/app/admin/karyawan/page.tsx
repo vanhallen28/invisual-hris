@@ -15,6 +15,9 @@ import { KerangkaTabel, KerangkaKepala, KeadaanKosong } from "@/components/Keran
 import { ambilAturanJamKerjaDetail } from "@/lib/jamKerja";
 import { kolomAksesAda } from "@/lib/aksesLogin";
 import { BagianAksesForm, DialogAkses, KeteranganAkses, LencanaAkses, PanelAkses, TombolAkses, useEmailSaya, type ModeAkses } from "@/components/admin/AksesLogin";
+import dynamic from "next/dynamic";
+// Akses AdSense: dimuat hanya saat form Edit karyawan dibuka; tidak tampil bila adsense-1.sql belum dipasang atau bukan akun @invisual.studio.
+const AksesAdsense = dynamic(() => import("@/components/adsense/AksesAdsense"), { ssr: false });
 
 export default function AdminKaryawanPage() {
   const toast = useToast();
@@ -753,6 +756,8 @@ export default function AdminKaryawanPage() {
                 const empAkses = employees.find((x) => x.idKaryawan === formData.idKaryawan);
                 return empAkses ? <BagianAksesForm emp={empAkses} emailSaya={emailSaya} onPilih={pilihAkses} /> : null;
               })()}
+
+              {isEditMode && formData.idKaryawan && <AksesAdsense idKaryawan={String(formData.idKaryawan)} />}
 
               <div className="bg-input p-5 rounded-xl border border-white/10">
                 <h3 className="text-xs font-bold text-gray-400 uppercase mb-4 font-mono">A. Identitas Primer Karyawan</h3>

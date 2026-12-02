@@ -16,6 +16,8 @@ import { useJebakFokus } from "@/lib/fokus";
 import BannerPedoman from "@/components/management/BannerPedoman";
 import { useMenuManagement } from "@/components/management/useMenuManagement";
 import { useMenuStruktur } from "@/components/struktur/useMenuStruktur";
+import { useMenuAdsense } from "@/components/adsense/useMenuAdsense";
+import { IKON_ADSENSE } from "@/components/adsense/ikon";
 
 
 
@@ -34,6 +36,8 @@ const modalKeluar = useRef<HTMLDivElement>(null);
 const { peran: peranMgmt, adaPedoman } = useMenuManagement();
 // Struktur Perusahaan: menu hanya tampil bila struktur.sql terpasang & akun boleh melihat (sakelar Pengaturan).
 const lihatStruktur = useMenuStruktur();
+// AdSense: menu hanya tampil bila adsense-1.sql terpasang & karyawan diberi peran di Edit karyawan → Akses AdSense.
+const lihatAdsense = useMenuAdsense();
 useJebakFokus(modalKeluar, showLogoutModal, () => setShowLogoutModal(false));
 
 
@@ -138,6 +142,8 @@ const navItems = [
     : adaPedoman
       ? [{ name: "Pedoman", short: "Pedoman", href: "/user/pedoman", icon: <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" /> }]
       : []),
+  // hanyaDesktop: nav bawah ponsel sudah penuh (8 item meluap) → di ponsel AdSense dibuka dari tombol ikon di kepala halaman.
+  ...(lihatAdsense ? [{ name: "AdSense", short: "AdSense", href: "/user/adsense", hanyaDesktop: true, icon: IKON_ADSENSE }] : []),
   ...(lihatStruktur ? [{ name: "Struktur", short: "Struktur", href: "/user/struktur", icon: <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 3h4.5v3.75h-4.5zM12 6.75v3.75M6 10.5h12M6 10.5v2.25M12 10.5v2.25M18 10.5v2.25M3.75 12.75h4.5v3.75h-4.5zM9.75 12.75h4.5v3.75h-4.5zM15.75 12.75h4.5v3.75h-4.5z" /> }] : []),
 ];
 
@@ -160,6 +166,12 @@ return (
         </p>
       </div>
       <div className="flex items-center gap-2.5 shrink-0">
+        {lihatAdsense && (
+          <Link href="/user/adsense" aria-label="AdSense" title="AdSense" aria-current={pathname.startsWith("/user/adsense") ? "page" : undefined}
+            className={`w-8 h-8 rounded-full border flex items-center justify-center ${pathname.startsWith("/user/adsense") ? "bg-primer/15 text-primer border-primer/30" : "bg-white/5 text-gray-300 border-white/10"}`}>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">{IKON_ADSENSE}</svg>
+          </Link>
+        )}
         <Avatar url={userAvatar} name={userName} className="w-8 h-8 rounded-full bg-primer/10 text-tint flex items-center justify-center font-black text-[11px] border border-primer/20 shadow-inner" />
         <button onClick={openLogoutConfirmation} aria-label="Keluar" className="w-8 h-8 rounded-full bg-red-500/10 text-red-400 border border-red-500/20 flex items-center justify-center active:scale-90 transition-transform cursor-pointer">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.2} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" /></svg>
@@ -228,7 +240,7 @@ return (
     {/* 📱 BOTTOM NAV MOBILE */}
     <div className={`${isChatPage ? "hidden" : ""} md:hidden fixed bottom-0 left-0 right-0 bg-latar/95 backdrop-blur-xl border-t border-white/5 z-[100] px-3 py-2.5 pb-safe shadow-[0_-10px_30px_rgba(0,0,0,0.8)] bayangan-bawah`}>
       <div className="flex justify-between items-center gap-1">
-        {navItems.filter((item: any) => (!item.hanyaManajer || isManager) && !(isManager && item.href === "/user/daily-task")).map((item) => {
+        {navItems.filter((item: any) => (!item.hanyaManajer || isManager) && !(isManager && item.href === "/user/daily-task") && !item.hanyaDesktop).map((item) => {
           const isActive = pathname.startsWith(item.href);
           return (
             <Link key={item.name} href={item.href} aria-current={isActive ? "page" : undefined} className={`relative flex flex-col items-center flex-1 gap-1 py-1 transition-colors duration-300 ${isActive ? "text-primer" : "text-gray-500 hover:text-gray-300"}`}>

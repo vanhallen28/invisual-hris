@@ -12,6 +12,8 @@ import MenuLainnya from "@/components/layout/MenuLainnya";
 import BannerPedoman from "@/components/management/BannerPedoman";
 import { useMenuManagement } from "@/components/management/useMenuManagement";
 import { useMenuStruktur } from "@/components/struktur/useMenuStruktur";
+import { useMenuAdsense } from "@/components/adsense/useMenuAdsense";
+import { IKON_ADSENSE } from "@/components/adsense/ikon";
 import { useJebakFokus } from "@/lib/fokus";
 import { ambilPeran } from "@/lib/keuangan/klien";
 import { useTema } from "@/lib/tema";
@@ -22,7 +24,7 @@ const KartuAkunNB = dynamic(() => import("@/components/brutal/KartuAkunNB"), { s
 // Pengelompokan menu sidebar (desktop). Urutan di dalam grup mengikuti navItems.
 const GRUP_SIDEBAR: { judul: string; href: string[] }[] = [
   { judul: "Operasional", href: ["/admin/dashboard", "/admin/kehadiran", "/admin/karyawan", "/admin/payroll"] },
-  { judul: "Kolaborasi", href: ["/admin/daily-task", "/admin/chat", "/admin/corporate", "/admin/management"] },
+  { judul: "Kolaborasi", href: ["/admin/daily-task", "/admin/chat", "/admin/corporate", "/admin/management", "/admin/adsense"] },
   { judul: "Perusahaan", href: ["/admin/struktur", "/admin/keuangan", "/admin/audit"] },
 ];
 
@@ -50,6 +52,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const { peran: peranMgmt } = useMenuManagement();
   // Struktur Perusahaan: menu hanya tampil bila struktur.sql terpasang & akun boleh melihat (sakelar Pengaturan).
   const lihatStruktur = useMenuStruktur();
+  // AdSense: menu hanya tampil bila adsense-1.sql terpasang & akun punya peran (@invisual.studio selalu).
+  const lihatAdsense = useMenuAdsense();
   useEffect(() => {
     let alive = true;
     ambilPeran().then((p) => { if (alive) setKeuanganTerkunci(p === null); }).catch(() => {});
@@ -71,6 +75,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   { name: "Chat", short: "Chat", href: "/admin/chat", icon: <path strokeLinecap="round" strokeLinejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" /> },
   { name: "Corporate Vault", short: "Vault", href: "/admin/corporate", icon: <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" /> },
   ...(peranMgmt && peranMgmt.length > 0 ? [{ name: "Management", short: "Mgmt", href: "/admin/management", icon: IKON_MANAGEMENT }] : []),
+  ...(lihatAdsense ? [{ name: "AdSense", short: "AdSense", href: "/admin/adsense", icon: IKON_ADSENSE }] : []),
   ...(lihatStruktur ? [{ name: "Struktur", short: "Struktur", href: "/admin/struktur", icon: IKON_STRUKTUR }] : []),
   { name: "Keuangan", short: "Uang", href: "/admin/keuangan", icon: <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /> },
   { name: "Log Aktivitas", short: "Log", href: "/admin/audit", icon: <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" /> },
