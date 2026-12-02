@@ -1,5 +1,5 @@
 // src/lib/adsense/adsense.ts
-// Modul AdSense (adsense-1.sql + adsense-2.sql): tipe data, label, aturan tampilan, dan pemanggil RPC.
+// Modul AdSense (adsense-1/2/3.sql): tipe data, label, aturan tampilan, dan pemanggil RPC.
 // Semua hak akses ditegakkan database (RPC security definer, galat 42501 → HTTP 403); berkas ini hanya
 // menentukan apa yang ditampilkan. Murni (tanpa alias @/) agar bisa diuji dengan node --experimental-strip-types.
 /* eslint-disable @typescript-eslint/no-explicit-any -- klien supabase & baris JSON diteruskan dari pemanggil */
@@ -9,17 +9,22 @@ export type PeranTim = Exclude<Peran, "admin">;
 
 export type Tim = { id: string; nama: string; nama_lengkap: string; jabatan: string | null; peran: PeranTim; kapasitas: number | null; aktif: boolean };
 export type Pemilik = { id: string; nama: string; email: string; jenis: "internal" | "eksternal"; employee_id: string | null; aktif: boolean };
-export type Situs = { id: string; nama: string; domain: string; kategori: string | null; mulai: string | null; status: "persiapan" | "aktif" | "nonaktif"; target_artikel: number; ambang_bayar: number | null };
+export type Situs = { id: string; nama: string; domain: string; kategori: string | null; mulai: string | null; status: "persiapan" | "aktif" | "nonaktif"; target_artikel: number; ambang_bayar: number | null;
+  /** adsense-3.sql; belum dipasang → undefined (dianggap WordPress). */ platform?: Platform };
+export type Platform = "wordpress" | "lainnya";
 export type Ceklis = Partial<Record<KunciCeklis, boolean>>;
 export type Akun = { id: string; kode_akun: string; website_id: string | null; owner_id: string; nama_akun: string | null; tahap: number; diajukan_pada: string | null; checklist: Ceklis; catatan: string | null };
 export type AkunFb = { id: string; kode_akun: string; website_id: string | null; owner_id: string | null; batas_bulan: number; ambang_persen: number; aktif: boolean };
 export type Plugin = { id: string; nama: string; versi: string | null; pic_id: string | null; tahap: TahapPlugin; tenggat: string | null; blokir: string | null; diubah_pada: string };
 export type Tugas = { id: string; bagian: Bagian; terkait_id: string | null; judul: string; pic_id: string | null; status: StatusTugas; mulai: string | null; tenggat: string | null; selesai_pada: string | null };
-export type Artikel = { id: string; website_id: string; penulis_id: string; judul: string; status: StatusArtikel; kata: number; orisinal: "belum" | "lolos" | "gagal"; kemiripan: number | null; dikirim_pada: string | null; disetujui_pada: string | null; terbit_pada: string | null; diubah_pada: string };
+export type Artikel = { id: string; website_id: string; penulis_id: string; judul: string; status: StatusArtikel; kata: number; orisinal: "belum" | "lolos" | "gagal"; kemiripan: number | null; dikirim_pada: string | null; disetujui_pada: string | null; terbit_pada: string | null; diubah_pada: string;
+  wp_post_id?: number | null; wp_url?: string | null };
 export type BarisLog = { id: number; waktu: string; pelaku: string; pelaku_nama: string | null; peran: string | null; aksi: string; objek_jenis: string | null; objek_id: string | null; objek_label: string | null; sebelum: Record<string, unknown> | null; sesudah: Record<string, unknown> | null };
 export type DataAdsense = { peran: Peran; saya: string | null; hari_ini: string; tim: Tim[]; pemilik: Pemilik[]; situs: Situs[]; akun: Akun[]; fb: AkunFb[]; plugin: Plugin[]; tugas: Tugas[]; artikel: Artikel[]; log: BarisLog[];
   /** Pemakaian anggaran Facebook Ads bulan berjalan per akun (adsense-2.sql, manajer). null = belum tersedia. */
-  fb_pakai: Record<string, number> | null };
+  fb_pakai: Record<string, number> | null;
+  /** Situs WordPress yang punya akun aplikasi di Kredensial (adsense-3.sql, manajer & penulis). null = belum tersedia. */
+  wp_siap: string[] | null };
 
 export type TahapPlugin = "rencana" | "dikerjakan" | "uji" | "rilis";
 export type StatusTugas = "belum" | "dikerjakan" | "selesai";
@@ -50,7 +55,7 @@ export const HARI_REVIEW_LAMA = 14;
 export const HARI_MENUNGGU_LAMA = 2;
 
 // ── Tab per peran (cermin hak di adsense-1.sql & adsense-2.sql) ─────────────────────
-export type KunciTab = "ringkasan" | "plugin" | "akun" | "situs" | "artikel" | "keuangan" | "impor" | "pengingat" | "peran" | "log" | "saya";
+export type KunciTab = "ringkasan" | "plugin" | "akun" | "situs" | "artikel" | "keuangan" | "impor" | "kredensial" | "pengingat" | "peran" | "log" | "saya";
 export const TAB: { kunci: KunciTab; label: string; peran: Peran[] }[] = [
   { kunci: "ringkasan", label: "Ringkasan", peran: ["admin", "manajer", "pengembang", "penulis"] },
   { kunci: "plugin", label: "Plugin", peran: ["admin", "manajer", "pengembang"] },
@@ -59,6 +64,7 @@ export const TAB: { kunci: KunciTab; label: string; peran: Peran[] }[] = [
   { kunci: "artikel", label: "Artikel", peran: ["admin", "manajer", "penulis"] },
   { kunci: "keuangan", label: "Keuangan", peran: ["admin", "manajer"] },
   { kunci: "impor", label: "Impor data", peran: ["admin", "manajer"] },
+  { kunci: "kredensial", label: "Kredensial", peran: ["admin", "manajer"] },
   { kunci: "pengingat", label: "Pengingat", peran: ["admin", "manajer"] },
   { kunci: "peran", label: "Peran dan akses", peran: ["admin", "manajer"] },
   { kunci: "log", label: "Log aktivitas", peran: ["admin", "manajer"] },
@@ -195,6 +201,15 @@ export function terbitPerSitus(artikel: Artikel[]): Map<string, number> {
   return m;
 }
 
+/** Cara terbit artikel (adsense-3.sql): WordPress bila situs memakai WordPress dan punya akun aplikasi; selain itu manual. */
+export function caraTerbit(a: Pick<Artikel, "website_id">, d: Pick<DataAdsense, "situs" | "wp_siap">): "wordpress" | "manual" {
+  const s = d.situs.find((x) => x.id === a.website_id);
+  return (s?.platform ?? "wordpress") === "wordpress" && !!d.wp_siap?.includes(a.website_id) ? "wordpress" : "manual";
+}
+/** Boleh menerbitkan (keputusan PRD no. 7): manajer/admin, atau penulis untuk artikelnya sendiri; selalu setelah disetujui. */
+export const bolehTerbit = (a: Pick<Artikel, "status" | "penulis_id">, d: Pick<DataAdsense, "peran" | "saya">) =>
+  a.status === "disetujui" && (adalahManajer(d.peran) || (d.peran === "penulis" && a.penulis_id === d.saya));
+
 /** "https://www.Contoh.com/abc" → "contoh.com" (cermin normalisasi di adsense_simpan_situs). */
 export const normalDomain = (s: string) => String(s || "").trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "");
 
@@ -234,10 +249,14 @@ export async function muatAdsense(sb: any): Promise<HasilMuat> {
       return { status: "galat", pesan: pesanGalat(error) };
     }
     const d = normalData(data);
-    if (adalahManajer(d.peran)) {   // adsense-2.sql: pemakaian anggaran FB bulan ini; belum dipasang → tetap null
-      const p = await panggil<any>(sb, "adsense_pakai_fb");
-      if (p.ok && p.data?.pakai && typeof p.data.pakai === "object") d.fb_pakai = Object.fromEntries(Object.entries(p.data.pakai).map(([k, v]) => [k, Number(v) || 0]));
-    }
+    // Tahap 2 & 3 (bila dipasang): pemakaian anggaran FB bulan ini (manajer), situs siap terbit WordPress (manajer & penulis).
+    const man = adalahManajer(d.peran);
+    const [p, w] = await Promise.all([
+      man ? panggil<any>(sb, "adsense_pakai_fb") : Promise.resolve(null),
+      man || d.peran === "penulis" ? panggil<any>(sb, "adsense_wp_siap") : Promise.resolve(null),
+    ]);
+    if (p?.ok && p.data?.pakai && typeof p.data.pakai === "object") d.fb_pakai = Object.fromEntries(Object.entries(p.data.pakai).map(([k, v]) => [k, Number(v) || 0]));
+    if (w?.ok && Array.isArray(w.data)) d.wp_siap = w.data.map(String);
     return { status: "ok", data: d };
   } catch (e: any) {
     return { status: "galat", pesan: pesanGalat(e) };
@@ -253,6 +272,7 @@ export function normalData(raw: any): DataAdsense {
     akun: arr(raw?.akun).map((a: any) => ({ ...a, checklist: a?.checklist && typeof a.checklist === "object" ? a.checklist : {} })),
     fb: arr(raw?.fb), plugin: arr(raw?.plugin), tugas: arr(raw?.tugas), artikel: arr(raw?.artikel), log: arr(raw?.log),
     fb_pakai: raw?.fb_pakai && typeof raw.fb_pakai === "object" ? raw.fb_pakai : null,
+    wp_siap: Array.isArray(raw?.wp_siap) ? raw.wp_siap.map(String) : null,
   };
 }
 

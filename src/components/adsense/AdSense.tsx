@@ -16,6 +16,7 @@ import { TabLog, TabPeran } from "./TabPeranLog";
 import TabKeuangan from "./TabKeuangan";
 import TabImpor from "./TabImpor";
 import TabPengingat from "./TabPengingat";
+import TabKredensial from "./TabKredensial";
 
 export default function AdSense({ portal }: { portal: "admin" | "user" }) {
   const [hasil, setHasil] = useState<HasilMuat | undefined>(undefined);
@@ -84,6 +85,7 @@ export default function AdSense({ portal }: { portal: "admin" | "user" }) {
         {tab === "artikel" && <TabArtikel {...props} />}
         {tab === "keuangan" && <TabKeuangan {...props} />}
         {tab === "impor" && <TabImpor {...props} />}
+        {tab === "kredensial" && <TabKredensial {...props} />}
         {tab === "pengingat" && <TabPengingat {...props} />}
         {tab === "peran" && <TabPeran {...props} />}
         {tab === "log" && <TabLog {...props} />}

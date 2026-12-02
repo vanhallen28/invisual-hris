@@ -16,6 +16,8 @@ Syarat utama: **modul baru tidak memengaruhi kinerja dan fungsi HRIS yang sudah 
 |---|---|---|
 | 1 | Log memakai `audit_log`, dihapus > 30 hari | Tabel **`adsense_log`** sendiri. Hanya log AdSense yang dihapus. `audit_log` HRIS (914 baris sejak 16 Jul) tidak disentuh. |
 | 2 | Kredensial di Corporate Vault | Brankas terenkripsi khusus AdSense (Supabase Vault). Email Hub tidak diubah. **Tahap 3.** |
+| 6 | Akun aplikasi WordPress per situs? | **Ya** — tiap situs punya WordPress sendiri; sebagian situs memakai CMS lain (terbit manual). |
+| 7 | Siapa boleh terbit? | **Manajer dan penulis** (artikelnya sendiri), tetap **setelah disetujui manajer**. |
 | 3 | Batas CSV 5 MB | **4 MB** (Vercel menolak isi permintaan > ±4,5 MB), 20.000 baris. **Tahap 2.** |
 | 4 | Peran awal dari divisi | HRIS tidak punya kolom divisi plugin/artikel. Peran diberikan **per karyawan** (no. 5). |
 | 5 | — | **Gerbang**: modul tersembunyi; hanya akun @invisual.studio yang bisa membuka (selalu akses penuh). Karyawan lain mendapat akses hanya bila diberi peran di **Karyawan → Edit karyawan → Akses AdSense**. |
@@ -147,4 +149,31 @@ di Akun iklan dan Hambatan. Keuangan HRIS (skema `finance`) tidak dibaca dan tid
 - Mode **simulasi** (bawaan): tidak ada email, hanya dicatat. Mode **aktif** dinyalakan manajer di tab Pengingat; tanpa
   `RESEND_API_KEY` tetap simulasi. Gagal kirim dicoba lagi di hari kerja berikutnya.
 - RPC penyusun antrean dan pencatat hasil hanya untuk `service_role`; tab Pengingat memakai RPC baca untuk manajer.
+
+## 10. Tahap 3 — Kredensial & terbit (`adsense-3.sql`)
+
+### 10.1 Data
+| Objek | Isi | Aturan |
+|---|---|---|
+| `adsense_websites.platform` | wordpress (bawaan) / lainnya | CMS lain → terbit manual |
+| `adsense_articles.wp_post_id` | ID draf WordPress | ditautkan manajer atau penulis pemilik artikel, sebelum terbit |
+| `adsense_credentials` | jenis (adsense / facebook / wordpress), target (akun / akun FB / situs), pengguna, url_situs, `secret_id` | satu kredensial per target; sandi hanya di `vault.secrets`; hapus kredensial/target → rahasia ikut dihapus (trigger) |
+| `adsense_publish_tickets` | artikel, pelaku, peran | tiket sekali pakai, berlaku 5 menit; sisa > 1 jam dihapus pg_cron 01.30 WIB |
+
+URL WordPress: `https://` dan host = domain situs atau subdomainnya (diperiksa database dan route) — server tidak bisa
+diarahkan ke alamat lain.
+
+### 10.2 Kredensial (manajer)
+Daftar hanya nama pengguna & URL. **Tampilkan** = konfirmasi → sandi tampil 30 detik lalu tertutup; setiap tampil
+mencatat waktu dan baris log (tanpa sandi). Ubah tanpa mengisi sandi = sandi lama tetap. Jenis & target tidak bisa dipindah.
+
+### 10.3 Terbit
+- Penulis menulis **draf di WordPress situsnya** (disarankan peran WordPress *Contributor*, tidak bisa terbit sendiri) dan
+  menautkan link/ID draf di HRIS. Akun aplikasi HRIS di WordPress (application password) berperan *Editor*.
+- Setelah **disetujui manajer**, manajer **atau penulis artikel itu** menekan **Terbitkan ke WordPress** →
+  `/api/adsense/terbit`: (1) `adsense_siap_terbit` atas nama pengguna → izin & syarat → tiket; (2) `adsense__wp_koneksi`
+  (service_role) → URL, pengguna, sandi dari Vault; (3) baca draf (`context=edit`), **hitung kata dari isi draf**; < 600 →
+  ditolak, jumlah kata dicatat; (4) `status=publish`; (5) `adsense__wp_terbit` → status terbit, kata, URL, log atas nama pengguna.
+- Situs CMS lain, atau situs WordPress yang belum punya akun aplikasi: **Sudah terbit** (+ URL opsional di domain situs)
+  lewat `adsense_tandai_terbit`, aturan siapa & kapan sama. Situs WordPress yang sudah terhubung hanya lewat tombol WordPress.
 
