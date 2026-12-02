@@ -1,5 +1,5 @@
 // src/components/struktur/Struktur.tsx
-// Halaman Struktur Perusahaan: bagan Owner → Studio Manager → PM & HR → 3 Leader → staf per divisi.
+// Halaman Struktur Perusahaan: bagan Owner → Studio Manager → PM & HR → Leader (3, atau 4 dengan R&D) → staf per divisi.
 // Klik simpul → laci Jobdesk / SOP / Tugas rutin / KPI / Riwayat (LaciPosisi). Edit & penempatan staf hanya
 // untuk akun @invisual.studio (ditegakkan database lewat RPC; lihat struktur.sql).
 // Warna kartu & palet (struktur-warna.sql): hanya aktif bila org_struktur() mengirim palet; tanpa warna = tampilan bawaan.
@@ -81,9 +81,13 @@ export default function Struktur({ portal }: { portal: "admin" | "user" }) {
 
   const data: DataStruktur = hasil.data;
   const bagan: Bagan = susunBagan(data);
+  // Leader R&D (struktur-rnd.sql) menambah kolom ke-4: 4 leader sebaris mulai 1280 px, 2×2 di layar sedang.
+  // Agar 4 kolom tidak sempit, bagan memakai lebar penuh dan panel detail ada di bawahnya (digulir saat kartu diklik).
+  // Tanpa R&D (3 kolom) tata letak sama persis seperti sebelumnya.
+  const empatKolom = bagan.divisi.filter((g) => g.divisi !== "lainnya").length >= 4;
   const pilih = (p: Pilihan) => {
     setPilihan(p);
-    if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
+    if (typeof window !== "undefined" && (empatKolom || window.matchMedia("(max-width: 1023px)").matches)) {
       requestAnimationFrame(() => laci.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     }
   };
@@ -165,18 +169,18 @@ export default function Struktur({ portal }: { portal: "admin" | "user" }) {
         </div>
       )}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
+      <div className={empatKolom ? "grid items-start gap-5" : "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_420px]"}>
         <section className="min-w-0 rounded-xl border border-white/10 bg-kartu p-4 md:p-6" aria-label="Bagan struktur">
           <div className="grid justify-items-center gap-6">
             <Tingkat garis={false}>{bagan.owner.map(simpul)}</Tingkat>
             {bagan.sm.length > 0 && <Tingkat>{bagan.sm.map(simpul)}</Tingkat>}
             {bagan.pendukung.length > 0 && <Tingkat>{bagan.pendukung.map(simpul)}</Tingkat>}
-            <div className="relative grid w-full gap-3 md:grid-cols-3">
+            <div className={`relative grid w-full gap-3 ${empatKolom ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`} data-kolom-divisi={empatKolom ? 4 : 3}>
               <span aria-hidden className="absolute -top-6 left-1/2 hidden h-6 w-px bg-white/15 md:block" />
               {bagan.divisi.map((g) => (
-                <div key={g.divisi} className={`grid min-w-0 content-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.015] p-3 ${g.divisi === "lainnya" ? "md:col-span-3" : ""}`} data-divisi={g.divisi}>
+                <div key={g.divisi} className={`grid min-w-0 content-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.015] p-3 ${empatKolom ? "grid-cols-1 " : ""}${g.divisi === "lainnya" ? (empatKolom ? "md:col-span-2 xl:col-span-4" : "md:col-span-3") : ""}`} data-divisi={g.divisi}>
                   <span className="text-center font-mono text-[10px] uppercase tracking-wider text-gray-500">Divisi {LABEL_DIVISI[g.divisi]}</span>
-                  {g.leader.length > 0 && <div className="grid gap-2 [&>button]:w-full">{g.leader.map(simpul)}</div>}
+                  {g.leader.length > 0 && <div className={empatKolom ? "grid grid-cols-1 gap-2 [&>button]:w-full" : "grid gap-2 [&>button]:w-full"}>{g.leader.map(simpul)}</div>}
                   <div className={aturTempat ? "grid min-w-0 gap-1.5" : "flex flex-wrap justify-center gap-1.5"}>
                     {g.staf.length ? g.staf.map(chipStaf) : <span className="text-xs text-gray-600">Belum ada staf</span>}
                   </div>
@@ -196,7 +200,7 @@ export default function Struktur({ portal }: { portal: "admin" | "user" }) {
           </div>
         </section>
 
-        <div ref={laci} className="scroll-mt-20 lg:sticky lg:top-6">
+        <div ref={laci} className={empatKolom ? "scroll-mt-20" : "scroll-mt-20 lg:sticky lg:top-6"}>
           {pilihan
             ? <LaciPosisi key={kunciPilihan || ""} pilihan={pilihan} data={data} bagan={bagan} portal={portal} onTersimpan={muat} onAturPalet={bukaPalet}
                 idKaryawan={pilihan.jenis === "staf" ? pilihan.staf.id : idKaryawanUntuk(petaId, pilihan.nama)} />

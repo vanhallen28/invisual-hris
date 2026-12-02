@@ -1,5 +1,6 @@
 // src/lib/struktur/struktur.ts
-// Struktur Perusahaan (struktur.sql): posisi Owner → Studio Manager → PM & HR → 3 Leader → staf per divisi.
+// Struktur Perusahaan (struktur.sql): posisi Owner → Studio Manager → PM & HR → Leader → staf per divisi.
+// Leader R&D (struktur-rnd.sql) = kolom divisi tambahan, sejajar leader lain, langsung di bawah Studio Manager.
 // Baca lewat RPC org_struktur() (hak lihat ditentukan database: @invisual.studio selalu, karyawan lain bila
 // sakelar `struktur_terbuka` nyala). Tulis hanya lewat RPC (hanya @invisual.studio).
 // Murni (tanpa alias @/) agar bisa diuji dengan node --experimental-strip-types.
@@ -8,7 +9,8 @@
 import { bacaPalet, type Palet } from "./warna";
 
 export type JenisPosisi = "owner" | "studio_manager" | "pm" | "hr" | "leader" | "staf";
-export type Divisi = "sosmed" | "service" | "marketplace" | "lainnya";
+/** "rnd" (R&D, struktur-rnd.sql): hanya untuk posisi leader di Struktur, bukan pilihan penempatan staf. */
+export type Divisi = "sosmed" | "service" | "marketplace" | "rnd" | "lainnya";
 export type Ritme = "harian" | "mingguan" | "bulanan";
 export type SumberOtomatis = "ringkasan_harian" | "serah_terima" | "tindak_lanjut" | "teruskan_usulan" | "putuskan_usulan" | "review_dea" | "kalender_bulanan" | "cuti";
 export type ButirRutin = { id: string; judul: string; ritme: Ritme; waktu?: string; otomatis?: SumberOtomatis };
@@ -26,8 +28,11 @@ export type DataStruktur = { bolehEdit: boolean; terbuka: boolean; posisi: Posis
 export type HasilMuat = { status: "belum_dipasang" } | { status: "tertutup" } | { status: "galat"; pesan: string } | { status: "ok"; data: DataStruktur };
 
 export const KUNCI_SAKELAR_STRUKTUR = "struktur_terbuka";
+/** Kolom divisi tetap + pilihan penempatan staf (cermin mgmt_atur_divisi_staf, bersama "lainnya"). */
 export const DIVISI_UTAMA: Divisi[] = ["sosmed", "service", "marketplace"];
-export const LABEL_DIVISI: Record<Divisi, string> = { sosmed: "Sosmed", service: "Service", marketplace: "Marketplace", lainnya: "Lainnya" };
+/** Kolom yang tampil hanya bila ada posisi leader (atau staf) di divisinya. */
+export const DIVISI_TAMBAHAN: Divisi[] = ["rnd"];
+export const LABEL_DIVISI: Record<Divisi, string> = { sosmed: "Sosmed", service: "Service", marketplace: "Marketplace", rnd: "R&D", lainnya: "Lainnya" };
 export const LABEL_RITME: Record<Ritme, string> = { harian: "Harian", mingguan: "Mingguan", bulanan: "Bulanan" };
 /** CERMIN org__cek_rutin di struktur.sql. Data yang dipakai untuk mencentang otomatis (tahap Tugas). */
 export const SUMBER_OTOMATIS: Record<SumberOtomatis, string> = {
@@ -109,18 +114,24 @@ const simpulDari = (p: Posisi, pemegang: Pemegang[]): Simpul[] => {
   return n.length ? n.map((nama, i) => ({ posisi: p, nama, kunci: `${p.id}:${i}` })) : [{ posisi: p, nama: null, kunci: `${p.id}:-` }];
 };
 
+const kunciNama = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+
 export function susunBagan(d: DataStruktur): Bagan {
   const urut = [...d.posisi].sort((a, b) => a.urutan - b.urutan || a.judul.localeCompare(b.judul));
   const jenis = (j: JenisPosisi) => urut.filter((p) => p.jenis === j).flatMap((p) => simpulDari(p, d.pemegang));
-  const adaLainnya = d.staf.some((s) => s.divisi === "lainnya");
-  const divisi: KelompokDivisi[] = [...DIVISI_UTAMA, ...(adaLainnya ? (["lainnya"] as Divisi[]) : [])].map((dv) => ({
+  // Orang yang ditulis manual sebagai pemegang posisi (mis. Nizar → Lead R&D) tampil sebagai kartu, bukan lagi chip staf.
+  const diKartu = new Set(urut.filter((p) => p.jenis !== "staf").flatMap((p) => p.pemegang_manual).map(kunciNama).filter(Boolean));
+  const staf = d.staf.filter((s) => !diKartu.has(kunciNama(s.nama)));
+  const adaLainnya = staf.some((s) => s.divisi === "lainnya");
+  const tambahan = DIVISI_TAMBAHAN.filter((dv) => urut.some((p) => p.jenis === "leader" && p.divisi === dv) || staf.some((s) => s.divisi === dv));
+  const divisi: KelompokDivisi[] = [...DIVISI_UTAMA, ...tambahan, ...(adaLainnya ? (["lainnya"] as Divisi[]) : [])].map((dv) => ({
     divisi: dv,
     leader: urut.filter((p) => p.jenis === "leader" && p.divisi === dv).flatMap((p) => simpulDari(p, d.pemegang)),
-    staf: d.staf.filter((s) => s.divisi === dv).sort((a, b) => (a.jabatan || "").localeCompare(b.jabatan || "") || a.nama.localeCompare(b.nama)),
+    staf: staf.filter((s) => s.divisi === dv).sort((a, b) => (a.jabatan || "").localeCompare(b.jabatan || "") || a.nama.localeCompare(b.nama)),
   }));
   return {
     owner: jenis("owner"), sm: jenis("studio_manager"), pendukung: [...jenis("pm"), ...jenis("hr")], divisi,
-    belumDitempatkan: d.staf.filter((s) => !s.divisi).sort((a, b) => a.nama.localeCompare(b.nama)),
+    belumDitempatkan: staf.filter((s) => !s.divisi).sort((a, b) => a.nama.localeCompare(b.nama)),
   };
 }
 
