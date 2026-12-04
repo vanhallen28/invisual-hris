@@ -16,6 +16,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  // Hanya penanda tampilan (Neo-Brutal: tombol hijau "Berhasil" selama pindah halaman). Alur masuk tidak berubah.
+  const [berhasil, setBerhasil] = useState(false);
 
   // Gerbang logo — animasi identitas tetap tampil, tetapi form TIDAK lagi
   // bergantung pada ketukan: terbuka otomatis setelah animasi selesai, atau
@@ -102,11 +104,13 @@ export default function LoginPage() {
 
       if (pakaiPassDefault) {
         await supabase.auth.updateUser({ data: { must_change_password: true } });
+        setBerhasil(true);
         window.location.href = "/ganti-password";
         return;
       }
 
       // 5. ARAHKAN
+      setBerhasil(true);
       window.location.href = isAdmin ? "/admin/dashboard" : "/user/dashboard";
 
     } catch (err: any) {
@@ -122,7 +126,15 @@ export default function LoginPage() {
   };
 
   return (
-    <div className={`tema-gelap-paksa min-h-screen relative overflow-hidden bg-latar text-gray-300 flex items-center justify-center px-6 py-10 ${terbuka ? "gerbang-terbuka" : ""}`}>
+    <div className={`halaman-masuk tema-gelap-paksa min-h-screen relative overflow-hidden bg-latar text-gray-300 flex items-center justify-center px-6 py-10 ${terbuka ? "gerbang-terbuka" : ""} ${berhasil ? "masuk-berhasil" : ""}`}>
+
+      {/* Hiasan bentuk Neo-Brutal — tersembunyi di tema gelap (display:none) */}
+      <div className="nb-hiasan" aria-hidden="true">
+        <span className="nb-bentuk nb-bulat" />
+        <span className="nb-bentuk nb-kotak" />
+        <span className="nb-bentuk nb-pil" />
+        <span className="nb-bentuk nb-cincin" />
+      </div>
 
       {/* Halo biru merek — menyala terus, halaman tak pernah terlihat padam */}
       <div className="absolute w-[520px] h-[520px] rounded-full bg-primer-terang/[0.13] blur-[120px] halo-latar pointer-events-none" />
@@ -149,11 +161,11 @@ export default function LoginPage() {
 
         <div className="flex flex-col items-center mb-8">
           <img src="/invisual-light.svg" alt="Invisual Studio" className="h-8 brightness-0 invert opacity-95 mb-2.5" style={{ width: "auto" }} />
-          <p className="text-[8px] font-black text-gray-600 uppercase tracking-[0.22em] font-mono text-center">Human Resource Information System</p>
+          <p className="masuk-subjudul text-[8px] font-black text-gray-600 uppercase tracking-[0.22em] font-mono text-center">Human Resource Information System</p>
         </div>
 
         {errorMsg && (
-          <div className="bg-red-500/[0.06] border border-red-500/20 text-red-400 text-xs px-4 py-3 rounded-xl mb-5 leading-relaxed">
+          <div role="alert" className="pesan-galat bg-red-500/[0.06] border border-red-500/20 text-red-400 text-xs px-4 py-3 rounded-xl mb-5 leading-relaxed">
             {errorMsg}
           </div>
         )}
@@ -191,10 +203,11 @@ export default function LoginPage() {
             ) : (
               <span className="text-sm font-bold text-white">Masuk</span>
             )}
+            <span className="label-berhasil" aria-hidden="true">Berhasil ✓</span>
           </button>
         </form>
 
-        <p className="text-center text-[11px] text-gray-500 mt-7 leading-relaxed">
+        <p className="masuk-catatan text-center text-[11px] text-gray-500 mt-7 leading-relaxed">
           Lupa password? Hubungi tim HR untuk pengaturan ulang.
         </p>
       </div>
@@ -318,6 +331,132 @@ export default function LoginPage() {
           .gerbang, .panel-masuk, .kolom-fx, .halo-latar, .logo-set,
           .kanal, .gerbang-petunjuk {
             transition-duration: .01ms !important; animation-duration: .01ms !important;
+          }
+        }
+
+        /* ════════ NEO-BRUTAL — hanya html[data-tema="terang"]; tema gelap tidak tersentuh ════════
+           Elemen tambahan (hiasan, label "Berhasil") disembunyikan di luar tema ini. */
+        .nb-hiasan, .label-berhasil { display: none; }
+
+        html[data-tema="terang"] .halaman-masuk {
+          color-scheme: light; background: transparent; color: var(--nb-tinta);   /* latar krem bertitik dari body */
+        }
+        html[data-tema="terang"] .halaman-masuk .halo-latar { display: none; }
+
+        /* Gerbang: logo tinta "distempel", lalu tiga lapis warna menyusun bayangan keras di belakangnya */
+        html[data-tema="terang"] .halaman-masuk .kanal { mix-blend-mode: normal; filter: none; }
+        html[data-tema="terang"] .halaman-masuk .kanal-r { background: var(--nb-pink);   animation: nbLapisPink   .75s cubic-bezier(.34,1.56,.64,1) .32s both; }
+        html[data-tema="terang"] .halaman-masuk .kanal-g { background: var(--nb-kuning); animation: nbLapisKuning .75s cubic-bezier(.34,1.56,.64,1) .44s both; }
+        html[data-tema="terang"] .halaman-masuk .kanal-b { background: var(--nb-biru);   animation: nbLapisBiru   .75s cubic-bezier(.34,1.56,.64,1) .56s both; }
+        html[data-tema="terang"] .halaman-masuk .kanal-putih { background: var(--nb-tinta); opacity: 1; filter: none; animation: nbStempel .5s cubic-bezier(.2,1.5,.45,1) both; }
+        @keyframes nbStempel     { 0% { transform: scale(1.9) rotate(-9deg); opacity: 0; } 55% { transform: scale(.94) rotate(1.5deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
+        @keyframes nbLapisPink   { 0% { transform: translate(-70px,-46px) rotate(-12deg); opacity: 0; } 100% { transform: translate(9px,9px); opacity: 1; } }
+        @keyframes nbLapisKuning { 0% { transform: translate(80px,-38px) rotate(10deg);   opacity: 0; } 100% { transform: translate(6px,6px); opacity: 1; } }
+        @keyframes nbLapisBiru   { 0% { transform: translate(-10px,70px) rotate(-7deg);   opacity: 0; } 100% { transform: translate(3px,3px); opacity: 1; } }
+        html[data-tema="terang"] .halaman-masuk .gerbang-petunjuk {
+          color: var(--nb-tinta); background: #fff; font-family: var(--nb-font-mono); font-weight: 800; font-size: 11px; letter-spacing: .16em;
+          border: var(--nb-g2) solid var(--nb-tinta); border-radius: 999px; padding: 6px 14px; box-shadow: var(--nb-b3); transform: rotate(-2deg);
+        }
+        /* Gerbang dibuka: logo ancang-ancang sebentar lalu terlempar ke atas, tidak melintas di depan kartu */
+        html[data-tema="terang"] .halaman-masuk .gerbang { transition: transform .34s cubic-bezier(.6,-.28,.735,.045), opacity .14s ease .12s; }
+        html[data-tema="terang"] .halaman-masuk.gerbang-terbuka .gerbang { filter: none; transform: translateY(-80vh) rotate(-10deg) scale(.7); }
+
+        /* Kartu form: jatuh dari atas, miring, lalu memantul ke tempatnya */
+        html[data-tema="terang"] .halaman-masuk .panel-masuk {
+          background: #fff; border: var(--nb-g) solid var(--nb-tinta); border-radius: 14px; box-shadow: 8px 8px 0 var(--nb-tinta);
+          padding: 28px 24px 22px; transform: translateY(-80px) rotate(-6deg) scale(.95);
+          transition: opacity .25s ease .3s, transform .8s cubic-bezier(.34,1.56,.64,1) .3s;
+        }
+        html[data-tema="terang"] .halaman-masuk.gerbang-terbuka .panel-masuk { transform: none; }
+        html[data-tema="terang"] .halaman-masuk .panel-masuk img { opacity: 1; }
+        html[data-tema="terang"] .halaman-masuk .masuk-subjudul {
+          color: var(--nb-tinta); background: var(--nb-pink); font-family: var(--nb-font-mono); font-weight: 800; font-size: 9px; letter-spacing: .14em;
+          border: var(--nb-g2) solid var(--nb-tinta); border-radius: 6px; padding: 4px 9px; box-shadow: var(--nb-b3); transform: rotate(-2deg);
+          animation: nbTempel .5s cubic-bezier(.34,1.56,.64,1) .55s backwards;
+        }
+        html[data-tema="terang"] .halaman-masuk:not(.gerbang-terbuka) .masuk-subjudul { animation: none; }
+        @keyframes nbTempel { 0% { transform: rotate(-14deg) scale(.4); opacity: 0; } 100% { transform: rotate(-2deg); opacity: 1; } }
+        html[data-tema="terang"] .halaman-masuk .masuk-catatan { color: #3d3d3d; font-size: 11px; margin-top: 22px; }
+
+        /* Pesan galat: kartu pink bergetar */
+        html[data-tema="terang"] .halaman-masuk .pesan-galat {
+          background: var(--nb-pink); color: var(--nb-tinta); font-weight: 700; border: var(--nb-g2) solid var(--nb-tinta);
+          border-radius: var(--nb-r); box-shadow: var(--nb-b3); animation: nbGetar .5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes nbGetar { 10%,90% { transform: translateX(-2px); } 20%,80% { transform: translateX(4px); } 30%,50%,70% { transform: translateX(-8px); } 40%,60% { transform: translateX(8px); } }
+
+        /* Kolom: masuk bergantian, terangkat saat fokus (bayangan keras memanjang) */
+        html[data-tema="terang"] .halaman-masuk .tumpuk-kolom { gap: 14px; }
+        html[data-tema="terang"] .halaman-masuk .kolom-fx {
+          background: #fff; border: var(--nb-g2) solid var(--nb-tinta); border-radius: var(--nb-r); box-shadow: var(--nb-b2);
+          transition: flex .6s cubic-bezier(.34,1.56,.64,1), background .2s ease, box-shadow .16s ease, transform .16s ease;
+        }
+        html[data-tema="terang"] .halaman-masuk.gerbang-terbuka .kolom-fx { animation: nbKolomMasuk .6s cubic-bezier(.34,1.56,.64,1) calc(var(--tunda) + .25s) backwards; }
+        @keyframes nbKolomMasuk { 0% { opacity: 0; transform: translateX(-34px) rotate(-3deg); } 100% { opacity: 1; transform: none; } }
+        html[data-tema="terang"] .halaman-masuk .kolom-fx:hover,
+        html[data-tema="terang"] .halaman-masuk .kolom-fx:focus-within { background: #fff; border-color: var(--nb-tinta); box-shadow: 7px 7px 0 var(--nb-tinta); transform: translate(-3px,-3px); }
+        html[data-tema="terang"] .halaman-masuk .kolom-fx label {
+          align-self: flex-start; margin-left: -6px; padding: 2px 6px; border-radius: 5px; color: var(--nb-tinta);
+          font-family: var(--nb-font-mono); font-weight: 800; font-size: 10px; letter-spacing: .1em; transition: background .2s ease, box-shadow .2s ease;
+        }
+        html[data-tema="terang"] .halaman-masuk .kolom-fx:focus-within label { background: var(--nb-kuning); box-shadow: 0 0 0 2px var(--nb-tinta); color: var(--nb-tinta); }
+        html[data-tema="terang"] .halaman-masuk .kolom-fx input { color: var(--nb-tinta); font-weight: 600; caret-color: var(--nb-tinta); }
+        html[data-tema="terang"] .halaman-masuk .kolom-fx input::placeholder { color: #8a8a8a; }
+        html[data-tema="terang"] .halaman-masuk .kolom-fx input:-webkit-autofill {
+          -webkit-text-fill-color: var(--nb-tinta); box-shadow: 0 0 0 1000px #fff inset; transition: background-color 9999s ease 0s;
+        }
+
+        /* Tombol Masuk: kuning, terangkat saat disorot, "tertekan" saat diklik, garis berjalan saat memuat */
+        html[data-tema="terang"] .halaman-masuk .kolom-aksi {
+          background: var(--nb-kuning); border: var(--nb-g) solid var(--nb-tinta); box-shadow: var(--nb-b2);
+        }
+        html[data-tema="terang"] .halaman-masuk .kolom-aksi > span { color: var(--nb-tinta); font-family: var(--nb-font-judul); font-weight: 400; font-size: 16px; letter-spacing: .06em; text-transform: uppercase; }
+        html[data-tema="terang"] .halaman-masuk .kolom-aksi:hover:not(:disabled) { background: #ffdd5e; box-shadow: 7px 7px 0 var(--nb-tinta); transform: translate(-3px,-3px); }
+        html[data-tema="terang"] .halaman-masuk .kolom-aksi:active:not(:disabled) { box-shadow: 0 0 0 var(--nb-tinta); transform: translate(4px,4px); transition-duration: .06s; }
+        html[data-tema="terang"] .halaman-masuk .kolom-aksi:focus-visible { outline: 3px solid var(--nb-sidebar); outline-offset: 3px; }
+        html[data-tema="terang"] .halaman-masuk .kolom-aksi:disabled {
+          opacity: 1; cursor: progress; box-shadow: 2px 2px 0 var(--nb-tinta); transform: translate(2px,2px);
+          background: repeating-linear-gradient(-45deg, var(--nb-kuning) 0 14px, #ffe9a0 14px 28px); background-size: 40px 40px;
+          animation: nbGaris .7s linear infinite;
+        }
+        @keyframes nbGaris { to { background-position: 40px 0; } }
+        html[data-tema="terang"] .halaman-masuk .kolom-aksi .animate-spin { border-color: rgba(17,17,17,.25); border-top-color: var(--nb-tinta); }
+
+        /* Berhasil: tombol hijau, label "Berhasil ✓" meletup, kartu sedikit melompat */
+        html[data-tema="terang"] .halaman-masuk.masuk-berhasil .kolom-aksi,
+        html[data-tema="terang"] .halaman-masuk.masuk-berhasil .kolom-aksi:hover:not(:disabled) { background: var(--nb-hijau); animation: none; box-shadow: var(--nb-b2); transform: none; }
+        html[data-tema="terang"] .halaman-masuk.masuk-berhasil .kolom-aksi > span:not(.label-berhasil) { display: none; }
+        html[data-tema="terang"] .halaman-masuk.masuk-berhasil .label-berhasil { display: inline-block; animation: nbLetup .45s cubic-bezier(.34,1.56,.64,1) both; }
+        html[data-tema="terang"] .halaman-masuk.masuk-berhasil .panel-masuk { animation: nbLompat .5s cubic-bezier(.34,1.56,.64,1); }
+        @keyframes nbLetup { 0% { transform: scale(.3) rotate(-8deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+        @keyframes nbLompat { 0% { transform: none; } 40% { transform: translateY(-10px) rotate(-1deg); } 100% { transform: none; } }
+
+        /* Hiasan bentuk mengapung di latar */
+        html[data-tema="terang"] .halaman-masuk .nb-hiasan { display: block; position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+        html[data-tema="terang"] .halaman-masuk .nb-bentuk {
+          position: absolute; display: block; border: var(--nb-g) solid var(--nb-tinta); box-shadow: 5px 5px 0 var(--nb-tinta);
+          animation: nbMuncul .6s cubic-bezier(.34,1.56,.64,1) var(--t, 0s) backwards, nbApung var(--d, 7s) ease-in-out calc(var(--t, 0s) + .6s) infinite;
+        }
+        html[data-tema="terang"] .halaman-masuk .nb-bulat  { --t: .2s;  --d: 7s;   --r: 0deg;   width: 120px; height: 120px; border-radius: 999px; background: var(--nb-kuning); top: 9%;  left: 7%; }
+        html[data-tema="terang"] .halaman-masuk .nb-kotak  { --t: .35s; --d: 8.5s; --r: 14deg;  width: 86px;  height: 86px;  border-radius: 12px;  background: var(--nb-biru);   bottom: 11%; left: 12%; }
+        html[data-tema="terang"] .halaman-masuk .nb-pil    { --t: .5s;  --d: 6.5s; --r: -12deg; width: 150px; height: 54px;  border-radius: 999px; background: var(--nb-hijau);  top: 13%;  right: 9%; }
+        html[data-tema="terang"] .halaman-masuk .nb-cincin { --t: .65s; --d: 9s;   --r: 0deg;   width: 104px; height: 104px; border-radius: 999px; bottom: 12%; right: 10%;
+          background: radial-gradient(circle, transparent 0 22px, var(--nb-tinta) 22px 25px, var(--nb-pink) 25px); }
+        @keyframes nbMuncul { 0% { transform: scale(0) rotate(calc(var(--r) - 40deg)); } 100% { transform: rotate(var(--r)); } }
+        @keyframes nbApung  { 0%,100% { transform: translateY(0) rotate(var(--r)); } 50% { transform: translateY(-14px) rotate(calc(var(--r) + 6deg)); } }
+        @media (max-width: 640px) {
+          html[data-tema="terang"] .halaman-masuk .nb-bulat  { width: 76px; height: 76px; top: 3%; left: -14px; }
+          html[data-tema="terang"] .halaman-masuk .nb-kotak  { width: 54px; height: 54px; bottom: 3%; left: 6%; }
+          html[data-tema="terang"] .halaman-masuk .nb-pil    { width: 96px; height: 38px; top: 4%; right: -18px; }
+          html[data-tema="terang"] .halaman-masuk .nb-cincin { width: 70px; height: 70px; bottom: 2%; right: -10px;
+            background: radial-gradient(circle, transparent 0 13px, var(--nb-tinta) 13px 16px, var(--nb-pink) 16px); }
+          html[data-tema="terang"] .halaman-masuk .panel-masuk { padding: 24px 18px 20px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          html[data-tema="terang"] .halaman-masuk *, html[data-tema="terang"] .halaman-masuk *::before {
+            animation-delay: 0s !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+            transition-delay: 0s !important; transition-duration: .01ms !important;
           }
         }
       `}</style>
