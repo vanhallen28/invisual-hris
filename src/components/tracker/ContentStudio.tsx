@@ -1,5 +1,5 @@
 'use client';
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   CalendarDays, LayoutGrid, BarChart3, Table, Pencil, Plus, X, Trash2, Check, RotateCcw,
   ExternalLink, Megaphone, Target, Users, MessageSquare, Hash, Image as ImageIcon,
@@ -76,6 +76,116 @@ function PicPicker({ value, members, disabled, onChange }: any) {
                 </button>
               ))}
               {filtered.length === 0 && <span className="text-[11px] text-gray-600 px-2 py-3">Tidak ada nama yang cocok.</span>}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* Dropdown Content Pillar: daftar 27 pilar bisa digulir & dicari. Menu <select> bawaan terlalu panjang
+   (27 pilar + 9 judul grup) dan di macOS tidak bisa digulir dengan trackpad/roda tetikus. */
+function PilarPicker({ value, platform, disabled, onChange }: { value: string; platform: string; disabled?: boolean; onChange: (nama: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [aktif, setAktif] = useState(-1);
+  const panel = useRef<HTMLDivElement>(null);
+  const daftarRef = useRef<HTMLDivElement>(null);
+  const lama = !!value && !infoPilar(value);
+  const kata = q.trim().toLowerCase();
+  const daftar = pilarUntuk(platform).filter((p) => !kata || p.pilar.toLowerCase().includes(kata) || p.platform.toLowerCase().includes(kata));
+  const grup = PILAR_PLATFORM.map((pl) => ({ pl, isi: daftar.filter((p) => p.platform === pl) })).filter((g) => g.isi.length > 0);
+  const urut = grup.flatMap((g) => g.isi);   // urutan tampil, untuk panah atas/bawah
+
+  const buka = () => {
+    if (disabled) return;
+    setQ('');
+    setAktif(-1);
+    setOpen((v) => !v);
+  };
+  const pilih = (nama: string) => { onChange(nama); setOpen(false); };
+
+  // Saat dibuka: gulir laci agar panel terlihat utuh, dan bawa pilar terpilih ke tengah daftar.
+  useEffect(() => {
+    if (!open) return;
+    panel.current?.scrollIntoView({ block: 'nearest' });
+    const terpilih = daftarRef.current?.querySelector('[aria-selected="true"]') as HTMLElement | null;
+    if (terpilih && daftarRef.current) daftarRef.current.scrollTop = terpilih.offsetTop - daftarRef.current.clientHeight / 2 + terpilih.clientHeight / 2;
+  }, [open]);
+  useEffect(() => {
+    if (aktif < 0) return;
+    (daftarRef.current?.querySelector(`[data-indeks="${aktif}"]`) as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
+  }, [aktif]);
+
+  const tombolKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') { e.preventDefault(); setOpen(false); return; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setAktif((i) => Math.min(urut.length - 1, i + 1)); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setAktif((i) => Math.max(0, i - 1)); return; }
+    if (e.key === 'Enter' && aktif >= 0 && urut[aktif]) { e.preventDefault(); pilih(urut[aktif].pilar); }
+  };
+
+  return (
+    <div className="relative">
+      <button
+        type="button" data-pilih-pilar disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
+        onClick={buka}
+        onKeyDown={(e) => {
+          if (open && e.key === 'Escape') { e.preventDefault(); setOpen(false); return; }
+          if (!open && (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); buka(); }
+        }}
+        className={`${inputCls} flex items-center gap-2 text-left disabled:opacity-70 disabled:cursor-not-allowed`}
+      >
+        <span className={`flex-1 truncate ${value ? '' : 'text-gray-600'}`}>{value ? (lama ? `${value} (pilar lama)` : value) : '— Pilih pillar —'}</span>
+        <ChevronDown size={14} className={`text-gray-500 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && !disabled && (
+        <>
+          <div className="fixed inset-0 z-[95]" onClick={() => setOpen(false)} />
+          <div ref={panel} data-panel-pilar className="absolute left-0 right-0 top-full mt-1.5 z-[100] bg-kartu border border-white/10 rounded-xl shadow-2xl p-2">
+            <div className="flex items-center gap-2 bg-latar border border-white/10 rounded-lg px-2.5 py-1.5 mb-1.5">
+              <Search size={12} className="text-gray-500 shrink-0" />
+              <input
+                autoFocus value={q} onChange={(e) => { setQ(e.target.value); setAktif(e.target.value.trim() ? 0 : -1); }} onKeyDown={tombolKey}
+                placeholder={platform ? `Cari pilar ${platform}…` : 'Cari pilar atau platform…'} aria-label="Cari Content Pillar"
+                className="bg-transparent text-[11px] text-white outline-none w-full placeholder:text-gray-600"
+              />
+            </div>
+            <div ref={daftarRef} role="listbox" aria-label="Content Pillar" data-daftar-pilar className="relative max-h-72 overflow-y-auto overscroll-contain flex flex-col gap-0.5">
+              <button type="button" role="option" aria-selected={!value} onClick={() => pilih('')}
+                className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/[0.06] text-left">
+                <span className="text-[11px] text-gray-500 flex-1">— Pilih pillar —</span>
+                {!value && <Check size={13} className="text-blue-400 shrink-0" />}
+              </button>
+              {lama && (
+                <button type="button" role="option" aria-selected onClick={() => pilih(value)}
+                  className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-blue-500/10 text-left">
+                  <span className="text-[11px] text-white flex-1 truncate">{value} <span className="text-gray-500">(pilar lama)</span></span>
+                  <Check size={13} className="text-blue-400 shrink-0" />
+                </button>
+              )}
+              {grup.map((g) => (
+                <div key={g.pl} data-grup-pilar={g.pl} className="flex flex-col gap-0.5">
+                  {!platform && <div className="sticky top-0 z-[1] bg-kartu px-2 pt-2 pb-1 text-[9px] font-bold uppercase tracking-wider text-gray-500">{g.pl}</div>}
+                  {g.isi.map((p) => {
+                    const i = urut.indexOf(p);
+                    const on = value === p.pilar;
+                    return (
+                      <button
+                        key={p.pilar} type="button" role="option" aria-selected={on} data-pilar-opsi={p.pilar} data-indeks={i}
+                        onClick={() => pilih(p.pilar)} onMouseEnter={() => setAktif(i)}
+                        className={`flex items-center gap-2 px-2 py-1.5 rounded-lg text-left transition-colors ${on ? 'bg-blue-500/10' : aktif === i ? 'bg-white/[0.06]' : 'hover:bg-white/[0.06]'}`}
+                      >
+                        <span className={`text-[11px] flex-1 truncate ${on ? 'text-white font-semibold' : 'text-gray-300'}`}>{p.pilar}</span>
+                        {p.funnel && <span className={`text-[9px] font-bold border rounded px-1.5 py-px shrink-0 ${FUNNEL_INFO[p.funnel].kelas}`}>{p.funnel}</span>}
+                        {on && <Check size={13} className="text-blue-400 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+              {daftar.length === 0 && <span className="text-[11px] text-gray-600 px-2 py-3">Tidak ada pilar yang cocok.</span>}
             </div>
           </div>
         </>
@@ -273,17 +383,7 @@ export function ContentDetail({ post, members, canManage, currentUserId, onClose
             </div>
             <div className="col-span-2">
               <div className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5"><Target size={11} />Content Pillar</div>
-              <select data-pilih-pilar disabled={!canManage} value={f.content_pillar || ''} onChange={(e) => pilihPilar(e.target.value)} className={inputCls}>
-                <option value="">— Pilih pillar —</option>
-                {pilarLama && <option value={f.content_pillar}>{f.content_pillar} (pilar lama)</option>}
-                {platformPilar
-                  ? pilarUntuk(platformPilar).map((p) => <option key={p.pilar} value={p.pilar}>{p.pilar}</option>)
-                  : PILAR_PLATFORM.map((pl) => (
-                    <optgroup key={pl} label={pl}>
-                      {pilarUntuk(pl).map((p) => <option key={p.pilar} value={p.pilar}>{p.pilar}</option>)}
-                    </optgroup>
-                  ))}
-              </select>
+              <PilarPicker value={f.content_pillar || ''} platform={platformPilar} disabled={!canManage} onChange={pilihPilar} />
               {pilarLama && <p className="mt-1 text-[10px] text-gray-500">Pilar lama tetap tersimpan sebagai arsip. Pilih pilar baru bila ingin mengganti.</p>}
             </div>
             {kolomPilar && (
