@@ -4,7 +4,7 @@ import {
   CalendarDays, LayoutGrid, BarChart3, Table, Pencil, Plus, X, Trash2, Check, RotateCcw,
   ExternalLink, Megaphone, Target, Users, MessageSquare, Hash, Image as ImageIcon,
   ChevronLeft, ChevronRight, Sparkles, Eye, Heart, Share2, Bookmark,
-  ChevronDown, User, Search, Send, PenLine,
+  ChevronDown, User, Search, Send, PenLine, Filter, Wallet,
 } from 'lucide-react';
 import { useDashboard } from '@/components/tracker/DashboardContext';
 import LoadingLogo from '@/components/LoadingLogo';
@@ -12,7 +12,9 @@ import PlatformIcon from '@/components/tracker/PlatformIcon';
 import Avatar from '@/components/Avatar';
 import { pushNotify } from '@/lib/push';
 import {
-  PLATFORMS, CONTENT_TYPES, CONTENT_STATUS, statusColor, platformMeta, CONTENT_PILLARS,
+  PLATFORMS, CONTENT_TYPES, CONTENT_STATUS, statusColor, platformMeta,
+  PILAR_PLATFORM, PLATFORM_TAYANG, FUNNEL_INFO, PROMOSI, infoPilar, pilarUntuk, funnelDari, dipromosikan,
+  angkaRupiah, formatRibuan, cekPromosi, adaKolomPilar,
   engagementRate, loadContent, addContent, updateContent, deleteContent,
 } from '@/lib/tracker/content';
 
@@ -93,6 +95,18 @@ const Field = ({ icon, label, children }: any) => (
 );
 const inputCls = "w-full bg-input border border-white/10 focus:border-blue-500/60 rounded-lg px-3 py-2 text-xs text-gray-100 outline-none transition-colors placeholder:text-gray-600";
 
+/** true bila kolom content-pilar.sql sudah ada (Dipromosikan? & Budget bisa disimpan). */
+function useKolomPilar(supabase: any) {
+  const [ada, setAda] = useState(false);
+  useEffect(() => {
+    if (!supabase) return;
+    let hidup = true;
+    adaKolomPilar(supabase).then((v) => { if (hidup) setAda(v); });
+    return () => { hidup = false; };
+  }, [supabase]);
+  return ada;
+}
+
 const toLocalInput = (d: any) => {
   if (!d) return '';
   const dt = new Date(d);
@@ -106,6 +120,7 @@ export function ContentDetail({ post, members, canManage, currentUserId, onClose
   const [f, setF] = useState<any>(post);
   const [saving, setSaving] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const kolomPilar = useKolomPilar(supabase);
   useEffect(() => setF(post), [post?.id]);
   if (!f) return null;
 
@@ -126,6 +141,43 @@ export function ContentDetail({ post, members, canManage, currentUserId, onClose
   };
   const er = engagementRate(f);
 
+  // Strategi konten: platform & funnel mengikuti pilar; pilar lama (sebelum 6 Des 2026) tetap tampil sebagai arsip.
+  const pilarIni = infoPilar(f.content_pillar);
+  const pilarLama = !!f.content_pillar && !pilarIni;
+  const platformPilar: string = pilarIni?.platform || f.pillar_platform || '';
+  const funnel = funnelDari(f);
+  const galatPromosi = kolomPilar ? cekPromosi(f) : null;
+  const ubah = (patch: any) => { setF((s: any) => ({ ...s, ...patch })); save(patch); };
+  // Platform Tayang ikut terisi bila masih kosong, atau bila isinya hanya tombol yang dulu terisi otomatis
+  // dari platform sebelumnya (pilihan manual tidak disentuh).
+  const tayangUntuk = (plBaru: string) => {
+    const kini: string[] = f.platform || [];
+    const lama = PLATFORM_TAYANG[platformPilar];
+    const baru = PLATFORM_TAYANG[plBaru];
+    const otomatis = kini.length === 0 || (kini.length === 1 && !!lama && kini[0] === lama);
+    if (!otomatis) return undefined;
+    const hasil = baru ? [baru] : (kini.length === 0 ? kini : []);
+    return hasil.join() === kini.join() ? undefined : hasil;
+  };
+  const pilihPlatform = (pl: string) => {
+    const patch: any = { pillar_platform: pl || null };
+    if (pilarIni && pilarIni.platform !== pl) { patch.content_pillar = ''; patch.funnel = null; }   // pilar baru dari platform lain → dikosongkan
+    const tayang = tayangUntuk(pl);
+    if (tayang) patch.platform = tayang;
+    ubah(patch);
+  };
+  const pilihPilar = (nama: string) => {
+    const info = infoPilar(nama);
+    const patch: any = { content_pillar: nama, funnel: info ? info.funnel : null };
+    if (info) {
+      patch.pillar_platform = info.platform;
+      const tayang = tayangUntuk(info.platform);
+      if (tayang) patch.platform = tayang;
+    }
+    ubah(patch);
+  };
+  const pilihPromosi = (v: string) => ubah(v === 'Tidak' ? { promosi: v, budget_iklan: null } : { promosi: v });
+
   // Manager: simpan brief dan kirim pemberitahuan ke PIC.
   // Status TIDAK dipaksa berubah — brief baru tetap berstatus 'Brief'
   // sampai tim sendiri memindahkannya ke Produksi.
@@ -133,8 +185,10 @@ export function ContentDetail({ post, members, canManage, currentUserId, onClose
     const kirimBaru = canManage && !!f._draft;   // hanya saat brief pertama kali dibuat
     if (kirimBaru) {
       if (!f.assignee_id) { pushToast('Pilih PIC dulu agar brief bisa dikerjakan tim.'); return; }
-      if (!(f.platform || []).length) { pushToast('Pilih minimal satu platform.'); return; }
+      // Behance/Website/Email/Ads tidak punya tombol Platform Tayang → cukup Platform strategi.
+      if (!(f.platform || []).length && !platformPilar) { pushToast('Pilih Platform (atau Platform Tayang) dulu.'); return; }
     }
+    if (canManage && galatPromosi) { pushToast(galatPromosi); return; }
     let newId = f.id;
     setSaving(true);
     try {
@@ -202,15 +256,62 @@ export function ContentDetail({ post, members, canManage, currentUserId, onClose
             </div>
           </div>
 
-          <Field icon={<Target size={11} />} label="Content Pillar">
-            <select disabled={!canManage} value={f.content_pillar || ''} onChange={(e) => { set('content_pillar', e.target.value); save({ content_pillar: e.target.value }); }} className={inputCls}>
-              <option value="">— Pilih pillar —</option>
-              {CONTENT_PILLARS.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-          </Field>
+          {/* ── STRATEGI KONTEN: Platform → Content Pillar → Funnel (otomatis) · Dipromosikan? · Budget ── */}
+          <div className="mb-4 grid grid-cols-2 gap-3" data-strategi-konten>
+            <div>
+              <div className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5"><Sparkles size={11} />Platform</div>
+              <select data-pilih-platform disabled={!canManage} value={platformPilar} onChange={(e) => pilihPlatform(e.target.value)} className={inputCls}>
+                <option value="">— Semua platform —</option>
+                {PILAR_PLATFORM.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5"><Filter size={11} />Funnel</div>
+              <div data-funnel className={`flex h-[34px] items-center rounded-lg border px-3 text-xs font-bold ${funnel ? FUNNEL_INFO[funnel].kelas : 'border-white/10 bg-input text-gray-600'}`} title="Terisi otomatis dari Content Pillar">
+                {funnel ? FUNNEL_INFO[funnel].label : (infoPilar(f.content_pillar) ? '— (tidak masuk funnel)' : 'Otomatis dari pilar')}
+              </div>
+            </div>
+            <div className="col-span-2">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5"><Target size={11} />Content Pillar</div>
+              <select data-pilih-pilar disabled={!canManage} value={f.content_pillar || ''} onChange={(e) => pilihPilar(e.target.value)} className={inputCls}>
+                <option value="">— Pilih pillar —</option>
+                {pilarLama && <option value={f.content_pillar}>{f.content_pillar} (pilar lama)</option>}
+                {platformPilar
+                  ? pilarUntuk(platformPilar).map((p) => <option key={p.pilar} value={p.pilar}>{p.pilar}</option>)
+                  : PILAR_PLATFORM.map((pl) => (
+                    <optgroup key={pl} label={pl}>
+                      {pilarUntuk(pl).map((p) => <option key={p.pilar} value={p.pilar}>{p.pilar}</option>)}
+                    </optgroup>
+                  ))}
+              </select>
+              {pilarLama && <p className="mt-1 text-[10px] text-gray-500">Pilar lama tetap tersimpan sebagai arsip. Pilih pilar baru bila ingin mengganti.</p>}
+            </div>
+            {kolomPilar && (
+              <>
+                <div>
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5"><Megaphone size={11} />Dipromosikan?</div>
+                  <select data-pilih-promosi disabled={!canManage} value={f.promosi || 'Tidak'} onChange={(e) => pilihPromosi(e.target.value)} className={inputCls}>
+                    {PROMOSI.map((p) => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                </div>
+                {dipromosikan(f) && (
+                  <div>
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5"><Wallet size={11} />Budget Iklan (Rp) <span className="text-red-400">*</span></div>
+                    <input
+                      data-budget-iklan disabled={!canManage} inputMode="numeric" value={formatRibuan(f.budget_iklan)}
+                      onChange={(e) => set('budget_iklan', angkaRupiah(e.target.value))} onBlur={() => save()}
+                      placeholder="Contoh: 500.000" aria-invalid={!!galatPromosi}
+                      className={`${inputCls} ${galatPromosi ? 'border-red-500/60' : ''}`}
+                    />
+                    {galatPromosi && canManage && <p data-galat-budget className="mt-1 text-[10px] text-red-400">Wajib diisi karena konten ini dipromosikan.</p>}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
 
           {canManage && (
-            <Field icon={<Sparkles size={11} />} label="Platform">
+            <Field icon={<Sparkles size={11} />} label="Platform Tayang">
               <div className="flex flex-wrap gap-1.5">
                 {PLATFORMS.map((p) => {
                   const on = (f.platform || []).includes(p.id);
@@ -400,6 +501,7 @@ export function ContentDetail({ post, members, canManage, currentUserId, onClose
 export default function ContentStudio() {
   const { supabase, activeBoardId, teamMembers, currentUserId, currentUserRole, pushToast }: any = useDashboard();
   const canManage = currentUserRole === 'manager';
+  const kolomPilar = useKolomPilar(supabase);
 
   const [tab, setTab] = useState<'kalender' | 'maintable' | 'pipeline' | 'performa'>('kalender');
   const [posts, setPosts] = useState<any[]>([]);
@@ -508,6 +610,7 @@ export default function ContentStudio() {
           <tr className="border-b border-white/10 bg-kartu text-left text-gray-500">
             <th className="px-3 py-2.5 font-semibold">Judul</th>
             <th className="px-3 py-2.5 font-semibold">Content Pillar</th>
+            {kolomPilar && <th className="px-3 py-2.5 font-semibold">Promosi</th>}
             <th className="px-3 py-2.5 font-semibold">Platform</th>
             <th className="px-3 py-2.5 font-semibold">Format</th>
             <th className="px-3 py-2.5 font-semibold">Status</th>
@@ -520,7 +623,7 @@ export default function ContentStudio() {
         </thead>
         <tbody className="divide-y divide-white/10">
           {shown.length === 0 ? (
-            <tr><td colSpan={9 + CHECKS.length} className="px-3 py-10 text-center text-gray-600">Belum ada brief. Klik "Buat Brief" untuk menambah.</td></tr>
+            <tr><td colSpan={9 + CHECKS.length + (kolomPilar ? 1 : 0)} className="px-3 py-10 text-center text-gray-600">Belum ada brief. Klik "Buat Brief" untuk menambah.</td></tr>
           ) : shown.map((p) => {
             const pic = member(p.assignee_id);
             const prog = progressOf(p);
@@ -532,7 +635,20 @@ export default function ContentStudio() {
                     <span className="font-medium text-gray-100 truncate max-w-[200px]">{p.title}</span>
                   </div>
                 </td>
-                <td className="px-3 py-2.5 text-gray-400">{p.content_pillar || <span className="text-gray-600">—</span>}</td>
+                <td className="px-3 py-2.5 text-gray-400" data-sel-pilar>
+                  {p.content_pillar ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      {p.content_pillar}
+                      {!infoPilar(p.content_pillar) && <span className="text-[9px] text-gray-600 border border-white/10 rounded px-1">lama</span>}
+                      {funnelDari(p) && <span className={`text-[9px] font-bold border rounded px-1.5 py-px ${FUNNEL_INFO[funnelDari(p)!].kelas}`}>{funnelDari(p)}</span>}
+                    </span>
+                  ) : <span className="text-gray-600">—</span>}
+                </td>
+                {kolomPilar && (
+                  <td className="px-3 py-2.5 text-gray-400" data-sel-promosi>
+                    {dipromosikan(p) ? <span>{p.promosi}{Number(p.budget_iklan) > 0 && <span className="text-gray-500"> · Rp {formatRibuan(p.budget_iklan)}</span>}</span> : <span className="text-gray-600">—</span>}
+                  </td>
+                )}
                 <td className="px-3 py-2.5">
                   <div className="flex items-center gap-1.5">
                     {(p.platform || []).length
