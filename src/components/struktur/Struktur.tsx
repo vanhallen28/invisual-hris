@@ -1,5 +1,6 @@
 // src/components/struktur/Struktur.tsx
 // Halaman Struktur Perusahaan: bagan Owner → Studio Manager → PM & HR → Leader (3, atau 4 dengan R&D) → staf per divisi.
+// Divisi AdSense (struktur-adsense.sql): kolom tanpa leader; posisinya tampil setingkat staf, langsung di bawah Studio Manager.
 // Klik simpul → laci Jobdesk / SOP / Tugas rutin / KPI / Riwayat (LaciPosisi). Edit & penempatan staf hanya
 // untuk akun @invisual.studio (ditegakkan database lewat RPC; lihat struktur.sql).
 // Warna kartu & palet (struktur-warna.sql): hanya aktif bila org_struktur() mengirim palet; tanpa warna = tampilan bawaan.
@@ -8,7 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import {
-  DIVISI_UTAMA, LABEL_DIVISI, cariPosisiStaf, muatStruktur, susunBagan, tempatkanStaf,
+  DIVISI_LANGSUNG_SM, DIVISI_UTAMA, LABEL_DIVISI, cariPosisiStaf, muatStruktur, susunBagan, tempatkanStaf,
   type Bagan, type DataStruktur, type Divisi, type HasilMuat, type Simpul, type Staf,
 } from "@/lib/struktur/struktur";
 import { cariWarna, gayaWarna, pemakaianWarna, type WarnaPalet } from "@/lib/struktur/warna";
@@ -84,7 +85,12 @@ export default function Struktur({ portal }: { portal: "admin" | "user" }) {
   // Leader R&D (struktur-rnd.sql) menambah kolom ke-4: 4 leader sebaris mulai 1280 px, 2×2 di layar sedang.
   // Agar 4 kolom tidak sempit, bagan memakai lebar penuh dan panel detail ada di bawahnya (digulir saat kartu diklik).
   // Tanpa R&D (3 kolom) tata letak sama persis seperti sebelumnya.
-  const empatKolom = bagan.divisi.filter((g) => g.divisi !== "lainnya").length >= 4;
+  // Divisi AdSense menambah kolom ke-5: 5 sebaris mulai 1280 px, 3 + 2 di 1024–1279 px, 2 kolom di layar sedang.
+  const jumlahKolom = bagan.divisi.filter((g) => g.divisi !== "lainnya").length;
+  const empatKolom = jumlahKolom >= 4;
+  const limaKolom = jumlahKolom >= 5;
+  const kelasKolom = limaKolom ? "md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" : empatKolom ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3";
+  const kelasLainnya = limaKolom ? "md:col-span-2 lg:col-span-3 xl:col-span-5" : empatKolom ? "md:col-span-2 xl:col-span-4" : "md:col-span-3";
   const pilih = (p: Pilihan) => {
     setPilihan(p);
     if (typeof window !== "undefined" && (empatKolom || window.matchMedia("(max-width: 1023px)").matches)) {
@@ -93,6 +99,32 @@ export default function Struktur({ portal }: { portal: "admin" | "user" }) {
   };
   const kunciPilihan = pilihan?.jenis === "simpul" ? pilihan.kunci : pilihan?.jenis === "staf" ? `staf:${pilihan.staf.id}` : null;
   const simpul = (s: Simpul) => <TombolSimpul key={s.kunci} s={s} dipilih={kunciPilihan === s.kunci} warna={cariWarna(data.palet, s.posisi.warna)} idKaryawan={idKaryawanUntuk(petaId, s.nama)} onPilih={() => pilih({ jenis: "simpul", kunci: s.kunci, posisiId: s.posisi.id, nama: s.nama })} />;
+  // Posisi setingkat staf di divisi tanpa leader (AdSense): berbentuk chip seperti staf, membuka jobdesk & SOP posisinya.
+  const chipPosisi = (s: Simpul) => {
+    const g = gayaWarna(cariWarna(data.palet, s.posisi.warna), "chip-warna");
+    return (
+      <button key={s.kunci} type="button" onClick={() => pilih({ jenis: "simpul", kunci: s.kunci, posisiId: s.posisi.id, nama: s.nama })} aria-pressed={kunciPilihan === s.kunci}
+        data-posisi-staf={s.posisi.judul} data-warna={g["data-warna"]} style={g.style}
+        className={`inline-flex max-w-full items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-center text-xs transition-colors ${kunciPilihan === s.kunci ? "border-tint text-white" : `${s.nama ? "" : "border-dashed "}border-white/15 bg-white/[0.04] text-gray-300 hover:border-white/30`}${g.className ? ` ${g.className}` : ""}`}>
+        <Karakter id={idKaryawanUntuk(petaId, s.nama)} nama={s.nama || s.posisi.judul} ukuran="kecil" />
+        <span className="min-w-0">{s.nama
+          ? <>{s.nama}<wbr /><span className="ml-1 text-gray-500">{s.posisi.judul}</span></>
+          : <>{s.posisi.judul}<wbr /><span className="ml-1 italic text-gray-500">belum ada pemegang</span></>}</span>
+      </button>
+    );
+  };
+  // Pengganti kartu leader di divisi tanpa leader (susunan baris sama dengan kartu leader), supaya kartu posisinya
+  // sejajar dengan baris staf divisi lain. Isinya: atasan langsung = Studio Manager.
+  const namaSm = bagan.sm.map((x) => x.nama).filter(Boolean).join(", ");
+  const tanpaLeader = (
+    <div className="grid w-full justify-items-center gap-0.5 rounded-xl border border-dashed border-white/15 px-3.5 py-3 text-center" data-tanpa-leader
+      title="Divisi ini tanpa leader; atasan langsungnya Studio Manager">
+      <span aria-hidden className="mb-1.5 inline-flex h-14 w-14 items-center justify-center rounded-full border border-dashed border-white/15 text-xl text-gray-500">↑</span>
+      <span className="font-mono text-[10px] uppercase tracking-wider text-gray-500">Tanpa leader</span>
+      <span className="text-sm font-semibold text-gray-300">{namaSm || "Studio Manager"}</span>
+      <span className="text-xs text-gray-500">{namaSm ? "Studio Manager" : "Atasan langsung"}</span>
+    </div>
+  );
   const fiturWarna = !!data.palet;
   const pakai = pemakaianWarna(data.posisi);
   const legenda = (data.palet?.warna || []).filter((w) => pakai.has(w.id));
@@ -125,7 +157,8 @@ export default function Struktur({ portal }: { portal: "admin" | "user" }) {
       <button key={st.id} type="button" onClick={() => pilih({ jenis: "staf", staf: st })} aria-pressed={kunciPilihan === `staf:${st.id}`} data-staf={st.id} data-warna={g["data-warna"]} style={g.style}
         className={`inline-flex max-w-full items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-center text-xs transition-colors ${kunciPilihan === `staf:${st.id}` ? "border-tint text-white" : "border-white/10 bg-white/[0.04] text-gray-300 hover:border-white/30"}${g.className ? ` ${g.className}` : ""}`}>
         <Karakter id={st.id} nama={st.nama} ukuran="kecil" />
-        <span className="min-w-0">{st.nama}{st.jabatan ? <span className="ml-1 text-gray-500">{st.jabatan}</span> : null}</span>
+        {/* <wbr>: nama & jabatan boleh pindah baris di kolom sempit (5 kolom di 1280 px); tampilan sama bila muat sebaris. */}
+        <span className="min-w-0">{st.nama}{st.jabatan ? <><wbr /><span className="ml-1 text-gray-500">{st.jabatan}</span></> : null}</span>
       </button>
     );
   };
@@ -175,14 +208,16 @@ export default function Struktur({ portal }: { portal: "admin" | "user" }) {
             <Tingkat garis={false}>{bagan.owner.map(simpul)}</Tingkat>
             {bagan.sm.length > 0 && <Tingkat>{bagan.sm.map(simpul)}</Tingkat>}
             {bagan.pendukung.length > 0 && <Tingkat>{bagan.pendukung.map(simpul)}</Tingkat>}
-            <div className={`relative grid w-full gap-3 ${empatKolom ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`} data-kolom-divisi={empatKolom ? 4 : 3}>
+            <div className={`relative grid w-full gap-3 ${kelasKolom}`} data-kolom-divisi={limaKolom ? 5 : empatKolom ? 4 : 3}>
               <span aria-hidden className="absolute -top-6 left-1/2 hidden h-6 w-px bg-white/15 md:block" />
               {bagan.divisi.map((g) => (
-                <div key={g.divisi} className={`grid min-w-0 content-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.015] p-3 ${empatKolom ? "grid-cols-1 " : ""}${g.divisi === "lainnya" ? (empatKolom ? "md:col-span-2 xl:col-span-4" : "md:col-span-3") : ""}`} data-divisi={g.divisi}>
+                <div key={g.divisi} className={`grid min-w-0 content-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.015] p-3 ${empatKolom ? "grid-cols-1 " : ""}${g.divisi === "lainnya" ? kelasLainnya : ""}`} data-divisi={g.divisi}>
                   <span className="text-center font-mono text-[10px] uppercase tracking-wider text-gray-500">Divisi {LABEL_DIVISI[g.divisi]}</span>
                   {g.leader.length > 0 && <div className={empatKolom ? "grid grid-cols-1 gap-2 [&>button]:w-full" : "grid gap-2 [&>button]:w-full"}>{g.leader.map(simpul)}</div>}
+                  {!g.leader.length && DIVISI_LANGSUNG_SM.includes(g.divisi) && tanpaLeader}
                   <div className={aturTempat ? "grid min-w-0 gap-1.5" : "flex flex-wrap justify-center gap-1.5"}>
-                    {g.staf.length ? g.staf.map(chipStaf) : <span className="text-xs text-gray-600">Belum ada staf</span>}
+                    {g.posisi.map(chipPosisi)}
+                    {g.staf.length ? g.staf.map(chipStaf) : !g.posisi.length && <span className="text-xs text-gray-600">Belum ada staf</span>}
                   </div>
                 </div>
               ))}

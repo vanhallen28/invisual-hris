@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { renderPedoman } from "@/lib/management/pedomanRender";
 import {
-  BATAS, LABEL_DIVISI, LABEL_RITME, SUMBER_OTOMATIS, atasanDari, cariPosisiStaf, idRutinBaru, kpiDariPedoman, muatRiwayat,
+  BATAS, DIVISI_LANGSUNG_SM, LABEL_DIVISI, LABEL_RITME, SUMBER_OTOMATIS, atasanDari, cariPosisiStaf, idRutinBaru, kpiDariPedoman, muatRiwayat,
   pastikanPosisiStaf, pisahPemegang, simpanPosisi, validasiRutin,
   type Bagan, type ButirRutin, type DataStruktur, type Posisi, type Ritme, type Staf, type SumberOtomatis, type VersiRiwayat,
 } from "@/lib/struktur/struktur";
@@ -177,6 +177,8 @@ export default function LaciPosisi({ pilihan, data, bagan, portal, onTersimpan, 
   }
   if (!posisi) return <Kosong>Posisi tidak ditemukan. Muat ulang halaman.</Kosong>;
 
+  // Posisi divisi tanpa leader (AdSense) tidak punya karyawan yang ditempatkan, jadi pemegangnya ditulis manual di sini.
+  const posisiLangsungSm = pilihan.jenis === "simpul" && posisi.jenis === "staf" && !!posisi.divisi && DIVISI_LANGSUNG_SM.includes(posisi.divisi);
   const bisaEditTab = data.bolehEdit && (tab === "jobdesk" || tab === "sop" || (tab === "rutin" && posisi.jenis !== "staf"));
   const mulaiEdit = () => {
     setDraf({ judul: posisi.judul, pemegang: posisi.pemegang_manual.join(", "), jobdesk: posisi.jobdesk_md, sop: posisi.sop_md, rutin: posisi.rutin, catatan: "" });
@@ -215,7 +217,7 @@ export default function LaciPosisi({ pilihan, data, bagan, portal, onTersimpan, 
     await onTersimpan();
     setSibukWarna(false);
   };
-  const jumlahKartu = pilihan.jenis === "simpul" ? bagan.owner.concat(bagan.sm, bagan.pendukung, bagan.divisi.flatMap((d) => d.leader)).filter((s) => s.posisi.id === posisi.id).length : 0;
+  const jumlahKartu = pilihan.jenis === "simpul" ? bagan.owner.concat(bagan.sm, bagan.pendukung, bagan.divisi.flatMap((d) => [...d.leader, ...d.posisi])).filter((s) => s.posisi.id === posisi.id).length : 0;
   const catatanWarna = posisi.jenis === "staf" && posisi.divisi ? `Berlaku untuk semua ${posisi.judul} di divisi ${LABEL_DIVISI[posisi.divisi]}.`
     : jumlahKartu > 1 ? `Berlaku untuk ${jumlahKartu} kartu posisi ${posisi.judul}.` : null;
 
@@ -261,6 +263,10 @@ export default function LaciPosisi({ pilihan, data, bagan, portal, onTersimpan, 
               <label className={kelasLabel}>Pemegang tambahan (opsional)<input className={kelasInput} value={draf.pemegang} onChange={(e) => setDraf({ ...draf, pemegang: e.target.value })} placeholder="Pisahkan dengan koma" />
                 <span className="font-normal text-gray-500">{posisi.peran_mgmt ? "Pemegang dari Management → Anggota sudah terisi otomatis." : "Nama yang tampil di bagan."}</span></label>
             </div>
+          )}
+          {tab === "jobdesk" && posisiLangsungSm && (
+            <label className={kelasLabel}>Pemegang (opsional)<input className={kelasInput} value={draf.pemegang} onChange={(e) => setDraf({ ...draf, pemegang: e.target.value })} placeholder="Pisahkan dengan koma" data-input-pemegang />
+              <span className="font-normal text-gray-500">Nama yang tampil di kartu posisi ini. Kosongkan bila belum ada orangnya.</span></label>
           )}
           {tab === "jobdesk" && <label className={kelasLabel}>Jobdesk<textarea className={`${kelasInput} min-h-72 font-mono text-[12.5px] leading-relaxed`} value={draf.jobdesk} maxLength={BATAS.isi} onChange={(e) => setDraf({ ...draf, jobdesk: e.target.value })} /></label>}
           {tab === "sop" && <label className={kelasLabel}>SOP<textarea className={`${kelasInput} min-h-72 font-mono text-[12.5px] leading-relaxed`} value={draf.sop} maxLength={BATAS.isi} onChange={(e) => setDraf({ ...draf, sop: e.target.value })} /></label>}
