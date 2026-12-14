@@ -21,12 +21,43 @@ export const TRANSISI: Record<StatusUsulan, StatusUsulan[]> = {
   berlaku: [], ditolak: [], dicabut: [], diganti: [], gugur: [],
 };
 export const STATUS_AWAL: Record<JalurUsulan, StatusUsulan> = { biasa: "diajukan", darurat: "berlaku_darurat", internal: "masa_keberatan" };
+// Istilah resmi (bahasa baku). Kunci status tidak berubah; label lama ("Cek dampak", "Siap diputuskan", …) tetap
+// dikenali impor CSV karena impor mencocokkan kunci status dan label untuk status yang boleh diimpor tidak berubah.
 export const LABEL_STATUS: Record<StatusUsulan, string> = {
-  diajukan: "Diajukan", cek_dampak: "Cek dampak", siap_diputuskan: "Siap diputuskan", disetujui: "Disetujui",
-  uji_coba: "Uji coba", ditolak: "Ditolak", ditunda: "Ditunda", berlaku: "Berlaku", dicabut: "Dicabut",
-  diganti: "Diganti", berlaku_darurat: "Berlaku (darurat)", gugur: "Gugur", masa_keberatan: "Masa keberatan",
+  diajukan: "Diajukan", cek_dampak: "Pemeriksaan dampak", siap_diputuskan: "Menunggu keputusan", disetujui: "Disetujui",
+  uji_coba: "Masa uji coba", ditolak: "Ditolak", ditunda: "Ditunda", berlaku: "Berlaku", dicabut: "Dicabut",
+  diganti: "Digantikan", berlaku_darurat: "Berlaku darurat", gugur: "Gugur", masa_keberatan: "Masa keberatan",
 };
-export const LABEL_JALUR: Record<JalurUsulan, string> = { biasa: "Biasa", darurat: "Darurat", internal: "Internal" };
+export const LABEL_JALUR: Record<JalurUsulan, string> = { biasa: "Biasa", darurat: "Darurat", internal: "Internal divisi" };
+/** Penjelasan setiap status (catatan di filter & keterangan istilah tab Usulan). */
+export const KET_STATUS: Record<StatusUsulan, string> = {
+  diajukan: "Usulan baru tercatat dan menunggu diteruskan PM ke divisi yang terdampak.",
+  cek_dampak: "Divisi terdampak sedang menilai dampak usulan sebelum rapat (di Pedoman disebut cek dampak).",
+  siap_diputuskan: "Penilaian dampak sudah lengkap; usulan menunggu keputusan Studio Manager di rapat Management.",
+  disetujui: "Usulan disetujui dan mulai berlaku setelah dimuat dalam versi Pedoman berikutnya.",
+  uji_coba: "Usulan diterapkan sementara selama 2–4 minggu, lalu dievaluasi: diberlakukan, dicabut, atau digantikan.",
+  ditolak: "Usulan tidak disetujui; alasan keputusan tercatat di halaman detail.",
+  ditunda: "Keputusan ditunda karena memerlukan data tambahan; usulan dapat diajukan ulang.",
+  berlaku: "Usulan sudah dimuat dalam Pedoman yang berlaku.",
+  dicabut: "Usulan yang sempat diuji coba dihentikan dan tidak berlaku lagi.",
+  diganti: "Usulan digantikan oleh usulan lain yang lebih baru.",
+  berlaku_darurat: "Berlaku seketika karena keadaan mendesak dan wajib disahkan di rapat Management berikutnya.",
+  gugur: "Usulan darurat yang tidak disahkan sampai batas waktunya sehingga tidak berlaku lagi.",
+  masa_keberatan: "Perubahan internal divisi; divisi lain dapat mengajukan keberatan sebelum otomatis berlaku.",
+};
+/** Penjelasan setiap jalur pengesahan (Pedoman Bagian 2). */
+export const KET_JALUR: Record<JalurUsulan, string> = {
+  biasa: "Alur umum: diteruskan ke divisi terdampak untuk pemeriksaan dampak, lalu diputuskan di rapat Management.",
+  darurat: "Untuk keadaan mendesak: langsung berlaku, lalu wajib disahkan di rapat berikutnya.",
+  internal: "Perubahan yang hanya mengatur divisi pengusul: berlaku setelah masa keberatan bila tidak ada keberatan.",
+};
+/** Nama divisi resmi untuk filter & kolom Divisi di tab Usulan. */
+export const LABEL_DIVISI_USULAN: Record<string, string> = {
+  sosmed: "Marketing Sosmed", service: "Service", marketplace: "Marketplace", hr: "HR", semua: "Seluruh divisi",
+};
+const BULAN_PANJANG = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+/** "2026-12" → "Desember 2026". */
+export const teksBulanPanjang = (ym: string): string => `${BULAN_PANJANG[Number(ym.slice(5, 7)) - 1] || ym} ${ym.slice(0, 4)}`;
 export const LABEL_DAMPAK: Record<NilaiDampak, string> = {
   tidak_berdampak: "Tidak berdampak", perlu_penyesuaian: "Perlu penyesuaian", bertentangan: "Bertentangan", tidak_mengisi: "Tidak mengisi",
 };

@@ -88,7 +88,7 @@ export default function FormUsulan({ peran, divisi, bagian, usulan, onBatal, onS
         <span className="font-normal text-gray-500">
           {jalur === "internal" ? "Berlaku otomatis setelah 3 hari kerja bila tidak ada keberatan dari divisi lain."
             : jalur === "darurat" ? "Langsung berlaku. Gugur otomatis bila tidak disahkan di rapat mingguan berikutnya."
-            : "Diteruskan PM ke cek dampak, lalu diputuskan Studio Manager di rapat mingguan."}
+            : "Diteruskan PM ke pemeriksaan dampak, lalu diputuskan Studio Manager di rapat mingguan."}
         </span>
       </label>
       <fieldset>

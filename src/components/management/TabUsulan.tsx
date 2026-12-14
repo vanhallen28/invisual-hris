@@ -6,9 +6,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { muatPetaLibur } from "@/lib/hariLiburData";
 import type { PetaLibur } from "@/lib/hariLibur";
-import { bisa, DIVISI_LABEL, type PeranManagement } from "@/lib/management/akses";
+import { bisa, type PeranManagement } from "@/lib/management/akses";
 import { bagianPedoman, muatVersi } from "@/lib/management/pedoman";
-import { LABEL_JALUR, LABEL_STATUS, muatDampak, muatUsulan, umurMerah, type JalurUsulan, type StatusUsulan } from "@/lib/management/usulan";
+import { KET_JALUR, KET_STATUS, LABEL_DIVISI_USULAN, LABEL_JALUR, LABEL_STATUS, muatDampak, muatUsulan, teksBulanPanjang, umurMerah, type JalurUsulan, type StatusUsulan } from "@/lib/management/usulan";
 import { isoWib, tambahHariIso } from "@/lib/management/hariKerja";
 import { Kosong, Lencana, kelasInput, kelasLabel, kelasTombol, kelasTombolUtama, type Warna } from "./ui";
 import FormUsulan from "./FormUsulan";
@@ -28,8 +28,12 @@ export const WARNA_STATUS: Record<StatusUsulan, Warna> = {
   berlaku: "hijau", dicabut: "merah", diganti: "abu", berlaku_darurat: "merah", gugur: "abu", masa_keberatan: "ungu",
 };
 const bulanWib = (iso: string) => isoWib(new Date(iso)).slice(0, 7);
-const BLN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-const teksBulan = (ym: string) => `${BLN[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+// Urutan pilihan status: yang masih berjalan dulu, lalu yang sudah diputuskan.
+const STATUS_PROSES: StatusUsulan[] = ["diajukan", "cek_dampak", "siap_diputuskan", "ditunda", "uji_coba", "berlaku_darurat", "masa_keberatan"];
+const STATUS_AKHIR: StatusUsulan[] = ["disetujui", "berlaku", "ditolak", "dicabut", "diganti", "gugur"];
+const DIVISI_FILTER = ["sosmed", "service", "marketplace", "hr", "semua"];
+const JALUR_FILTER: JalurUsulan[] = ["biasa", "darurat", "internal"];
+const teksJalur = (j: JalurUsulan) => `Jalur ${LABEL_JALUR[j].toLowerCase()}`;
 export const umurHari = (iso: string, sekarang = new Date()) => Math.max(0, Math.floor((sekarang.getTime() - Date.parse(iso)) / 86_400_000));
 
 export default function TabUsulan({ peran, divisi, idAwal }: { peran: PeranManagement[]; divisi: string[]; idAwal?: string | null }) {
@@ -90,16 +94,38 @@ export default function TabUsulan({ peran, divisi, idAwal }: { peran: PeranManag
         </div>
         {bolehAjukan && <button type="button" className={kelasTombolUtama} onClick={() => setTampil({ v: "form" })} data-ajukan-usulan>+ Ajukan usulan</button>}
       </div>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <label className={kelasLabel}>Status<select className={kelasInput} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} data-filter-status>
-          <option value="">Semua status</option>{Object.entries(LABEL_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label className={kelasLabel}>Jalur<select className={kelasInput} value={f.jalur} onChange={(e) => setF({ ...f, jalur: e.target.value })} data-filter-jalur>
-          <option value="">Semua jalur</option>{Object.entries(LABEL_JALUR).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label className={kelasLabel}>Divisi<select className={kelasInput} value={f.divisi} onChange={(e) => setF({ ...f, divisi: e.target.value })}>
-          <option value="">Semua divisi</option>{["sosmed", "service", "marketplace", "hr", "semua"].map((d) => <option key={d} value={d}>{DIVISI_LABEL[d]}</option>)}</select></label>
-        <label className={kelasLabel}>Bulan<select className={kelasInput} value={f.bulan} onChange={(e) => setF({ ...f, bulan: e.target.value })}>
-          <option value="">Semua bulan</option>{bulanAda.map((b) => <option key={b} value={b}>{teksBulan(b)}</option>)}</select></label>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-filter-usulan>
+        <label className={`${kelasLabel} content-start`}>Status usulan<select className={kelasInput} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} aria-describedby="ket-filter-status" data-filter-status>
+          <option value="">Semua status</option>
+          <optgroup label="Masih berjalan">{STATUS_PROSES.map((k) => <option key={k} value={k}>{LABEL_STATUS[k]}</option>)}</optgroup>
+          <optgroup label="Sudah diputuskan">{STATUS_AKHIR.map((k) => <option key={k} value={k}>{LABEL_STATUS[k]}</option>)}</optgroup></select>
+          <span id="ket-filter-status" className="font-normal leading-snug text-gray-500" data-ket-filter="status">{f.status ? KET_STATUS[f.status as StatusUsulan] : "Menyaring usulan menurut tahap pengesahannya saat ini."}</span></label>
+        <label className={`${kelasLabel} content-start`}>Jalur pengesahan<select className={kelasInput} value={f.jalur} onChange={(e) => setF({ ...f, jalur: e.target.value })} aria-describedby="ket-filter-jalur" data-filter-jalur>
+          <option value="">Semua jalur</option>{JALUR_FILTER.map((k) => <option key={k} value={k}>{teksJalur(k)}</option>)}</select>
+          <span id="ket-filter-jalur" className="font-normal leading-snug text-gray-500" data-ket-filter="jalur">{f.jalur ? KET_JALUR[f.jalur as JalurUsulan] : "Menyaring usulan menurut cara pengesahannya (Pedoman Bagian 2)."}</span></label>
+        <label className={`${kelasLabel} content-start`}>Divisi terdampak<select className={kelasInput} value={f.divisi} onChange={(e) => setF({ ...f, divisi: e.target.value })} aria-describedby="ket-filter-divisi" data-filter-divisi>
+          <option value="">Semua divisi</option>{DIVISI_FILTER.map((d) => <option key={d} value={d}>{LABEL_DIVISI_USULAN[d]}</option>)}</select>
+          <span id="ket-filter-divisi" className="font-normal leading-snug text-gray-500" data-ket-filter="divisi">{!f.divisi ? "Menampilkan usulan menurut divisi yang terkena dampak perubahan aturan."
+            : f.divisi === "semua" ? "Usulan yang berdampak pada seluruh divisi sekaligus." : `Usulan yang menyebut divisi ${LABEL_DIVISI_USULAN[f.divisi]} sebagai divisi terdampak.`}</span></label>
+        <label className={`${kelasLabel} content-start`}>Bulan pengajuan<select className={kelasInput} value={f.bulan} onChange={(e) => setF({ ...f, bulan: e.target.value })} aria-describedby="ket-filter-bulan" data-filter-bulan>
+          <option value="">Semua bulan</option>{bulanAda.map((b) => <option key={b} value={b}>{teksBulanPanjang(b)}</option>)}</select>
+          <span id="ket-filter-bulan" className="font-normal leading-snug text-gray-500" data-ket-filter="bulan">{f.bulan ? `Usulan yang dicatat selama ${teksBulanPanjang(f.bulan)} (WIB).` : "Menyaring usulan menurut bulan usulan dicatat (WIB)."}</span></label>
       </div>
+      <details className="rounded-lg border border-white/10 px-3 py-2 text-xs text-gray-400" data-keterangan-usulan>
+        <summary className="cursor-pointer select-none font-semibold text-gray-300">Keterangan status dan jalur</summary>
+        <div className="mt-3 grid gap-4 md:grid-cols-2">
+          <div>
+            <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wide text-gray-500">Status usulan</p>
+            <dl className="space-y-1.5">{[...STATUS_PROSES, ...STATUS_AKHIR].map((k) => (
+              <div key={k}><dt className="inline font-semibold text-gray-200">{LABEL_STATUS[k]}</dt><dd className="inline"> — {KET_STATUS[k]}</dd></div>))}</dl>
+          </div>
+          <div>
+            <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wide text-gray-500">Jalur pengesahan</p>
+            <dl className="space-y-1.5">{JALUR_FILTER.map((k) => (
+              <div key={k}><dt className="inline font-semibold text-gray-200">{teksJalur(k)}</dt><dd className="inline"> — {KET_JALUR[k]}</dd></div>))}</dl>
+          </div>
+        </div>
+      </details>
       {usulan.length === 0 ? (
         <Kosong>Belum ada usulan.{bolehAjukan ? <> — <button type="button" className="text-tint underline cursor-pointer" onClick={() => setTampil({ v: "form" })}>Ajukan usulan</button></> : null}</Kosong>
       ) : tersaring.length === 0 ? (
@@ -118,7 +144,7 @@ export default function TabUsulan({ peran, divisi, idAwal }: { peran: PeranManag
                   <td className="px-3 py-2.5 text-white">{u.judul}</td>
                   <td className="px-3 py-2.5 text-gray-400">{LABEL_JALUR[u.jalur]}</td>
                   <td className="px-3 py-2.5"><Lencana warna={WARNA_STATUS[u.status]}>{LABEL_STATUS[u.status]}</Lencana></td>
-                  <td className="px-3 py-2.5 text-gray-400">{u.divisi_terdampak.map((d) => DIVISI_LABEL[d] || d).join(", ")}</td>
+                  <td className="px-3 py-2.5 text-gray-400">{u.divisi_terdampak.map((d) => LABEL_DIVISI_USULAN[d] || d).join(", ")}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap font-mono text-xs text-gray-400">{umurHari(u.dibuat_pada, sekarang)} hari {umurMerah(u.dibuat_pada, u.status, sekarang) ? <Lencana warna="merah">Lewat 7 hari</Lencana> : null}</td>
                 </tr>
               ))}
@@ -126,7 +152,7 @@ export default function TabUsulan({ peran, divisi, idAwal }: { peran: PeranManag
           </table>
         </div>
       )}
-      <p className="text-[11px] text-gray-600">Klik baris untuk melihat detail, cek dampak, dan keputusan. <button type="button" className={`${kelasTombol} ml-1 px-2 py-0.5 text-[11px]`} onClick={muat}>Muat ulang</button></p>
+      <p className="text-[11px] text-gray-600">Klik baris untuk melihat detail, pemeriksaan dampak, dan keputusan. <button type="button" className={`${kelasTombol} ml-1 px-2 py-0.5 text-[11px]`} onClick={muat}>Muat ulang</button></p>
     </div>
   );
 }

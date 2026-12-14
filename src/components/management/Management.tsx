@@ -1,6 +1,6 @@
 // src/components/management/Management.tsx
 // Kerangka section Management (dipakai /admin/management & /user/management).
-// Tab dikendalikan ?tab= : ringkasan | pedoman | usulan | serah-terima | harian | anggota. Tab P2 hanya tampil bila tabelnya ada (SQL P2 sudah dijalankan).
+// Tab dikendalikan ?tab= : ringkasan | pedoman | usulan | serah-terima | harian | bank-ide | anggota. Tab P2 & Bank Ide hanya tampil bila tabelnya ada (SQL sudah dijalankan).
 // Akses ditentukan database (mgmt_peran_saya); SQL belum dijalankan → pesan "belum tersedia".
 "use client";
 
@@ -19,9 +19,13 @@ import { adaRingkasanHarian } from "@/lib/management/harian";
 import { adaSerahTerima } from "@/lib/management/serahTerima";
 import { adaTugas } from "@/lib/management/tugas";
 import TabTugas from "./TabTugas";
+import dynamic from "next/dynamic";
+import { adaBankIde } from "@/lib/management/bankIdeAda";
+// Bank Ide dimuat terpisah (hanya saat tab dibuka) agar bundel Management lain tidak bertambah.
+const TabBankIde = dynamic(() => import("./bankide/TabBankIde"), { ssr: false, loading: () => <p className="py-10 text-center text-sm text-gray-500" aria-busy="true">Memuat Bank Ide…</p> });
 
-type KunciTab = "ringkasan" | "tugas" | "pedoman" | "usulan" | "serah-terima" | "harian" | "anggota";
-export type Fitur = { serahTerima: boolean; harian: boolean; tugas?: boolean };
+type KunciTab = "ringkasan" | "tugas" | "pedoman" | "usulan" | "serah-terima" | "harian" | "bank-ide" | "anggota";
+export type Fitur = { serahTerima: boolean; harian: boolean; tugas?: boolean; bankIde?: boolean };
 const TAB: { kunci: KunciTab; label: string; boleh?: (p: PeranManagement[], f: Fitur) => boolean }[] = [
   { kunci: "ringkasan", label: "Ringkasan" },
   { kunci: "tugas", label: "Tugas", boleh: (_p, f) => !!f.tugas },
@@ -29,6 +33,7 @@ const TAB: { kunci: KunciTab; label: string; boleh?: (p: PeranManagement[], f: F
   { kunci: "usulan", label: "Usulan" },
   { kunci: "serah-terima", label: "Serah Terima", boleh: (_p, f) => f.serahTerima },
   { kunci: "harian", label: "Harian", boleh: (_p, f) => f.harian },
+  { kunci: "bank-ide", label: "Bank Ide", boleh: (_p, f) => !!f.bankIde },
   { kunci: "anggota", label: "Anggota", boleh: (p) => bisa(p, "kelola_anggota") },
 ];
 
@@ -43,9 +48,9 @@ export default function Management({ portal }: { portal: "admin" | "user" }) {
   useEffect(() => {
     let hidup = true;
     (async () => {
-      const [p, st, rh, tg] = await Promise.all([muatPeranSaya(supabase), adaSerahTerima(supabase), adaRingkasanHarian(supabase), adaTugas(supabase)]);
+      const [p, st, rh, tg, bi] = await Promise.all([muatPeranSaya(supabase), adaSerahTerima(supabase), adaRingkasanHarian(supabase), adaTugas(supabase), adaBankIde(supabase)]);
       const d = p && p.length ? await muatDivisiSaya(supabase) : [];
-      if (hidup) { setPeran(p); setDivisi(d); setFitur({ serahTerima: st, harian: rh, tugas: tg }); }
+      if (hidup) { setPeran(p); setDivisi(d); setFitur({ serahTerima: st, harian: rh, tugas: tg, bankIde: bi }); }
     })();
     return () => { hidup = false; };
   }, []);
@@ -101,6 +106,7 @@ export default function Management({ portal }: { portal: "admin" | "user" }) {
         {tab === "usulan" && <TabUsulan key={`u-${cari.get("id") || ""}`} peran={peran} divisi={divisi} idAwal={cari.get("id")} />}
         {tab === "serah-terima" && <TabSerahTerima peran={peran} divisi={divisi} />}
         {tab === "harian" && <TabHarian peran={peran} divisi={divisi} />}
+        {tab === "bank-ide" && <TabBankIde />}
         {tab === "anggota" && <KelolaAnggota peran={peran} impor={fitur.serahTerima} />}
       </div>
     </div>

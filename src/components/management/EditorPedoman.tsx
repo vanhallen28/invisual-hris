@@ -112,7 +112,7 @@ function DialogTerbitkan({ nomor, isi, ringkasan, setRingkasan, bolehPengesahanA
           <fieldset className="grid gap-2">
             <legend className="mb-1 text-xs font-semibold text-gray-400">Usulan yang mengesahkan perubahan ini</legend>
             {usulan === null ? <p className="text-xs text-gray-500">Memuat usulan…</p>
-              : usulan.length === 0 ? <p className="text-xs text-gray-500">Belum ada usulan yang Disetujui, Uji coba, atau Darurat.</p>
+              : usulan.length === 0 ? <p className="text-xs text-gray-500">Belum ada usulan yang Disetujui, Masa uji coba, atau Berlaku darurat.</p>
               : usulan.map((u) => (
                 <label key={u.id} className="flex items-start gap-2 rounded-lg border border-white/5 bg-input p-2.5 text-sm text-gray-200">
                   <input type="checkbox" className="mt-1" checked={pilih.includes(u.id)} onChange={(e) => setPilih(e.target.checked ? [...pilih, u.id] : pilih.filter((x) => x !== u.id))} data-taut-usulan={u.nomor} />

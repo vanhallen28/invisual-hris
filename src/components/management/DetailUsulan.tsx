@@ -10,7 +10,7 @@ import { teksTanggal, teksTanggalISO } from "@/lib/tanggalTampil";
 import type { PetaLibur } from "@/lib/hariLibur";
 import { bisa, DIVISI_LABEL, type PeranManagement } from "@/lib/management/akses";
 import {
-  BATAS_DARURAT_PER_BULAN, LABEL_DAMPAK, LABEL_JALUR, LABEL_STATUS, SUMBER_USULAN, ajukanKeberatan, ajukanUlang, batasGugur, isiDampak,
+  BATAS_DARURAT_PER_BULAN, LABEL_DAMPAK, LABEL_DIVISI_USULAN, LABEL_JALUR, LABEL_STATUS, SUMBER_USULAN, ajukanKeberatan, ajukanUlang, batasGugur, isiDampak,
   putuskanUsulan, teruskanUsulan, terlambatDicatat, transisiSah, umurMerah, type NilaiDampak, type StatusUsulan,
 } from "@/lib/management/usulan";
 import { isoWib, rapatSasaran, tambahHariIso } from "@/lib/management/hariKerja";
@@ -59,7 +59,7 @@ export default function DetailUsulan({ u, semua, dampak, peran, divisi, peta, ha
   const selesai = async (pesan: string) => { setAksi(null); toast.sukses(pesan); await onUbah(); };
 
   const lini: { label: string; waktu: string; ket?: string }[] = [{ label: "Diajukan", waktu: u.dibuat_pada, ket: u.pengusul_email }];
-  if (u.diteruskan_pada) lini.push({ label: "Diteruskan ke cek dampak", waktu: u.diteruskan_pada, ket: u.rapat_sasaran ? `rapat sasaran ${teksTanggalISO(u.rapat_sasaran)}` : undefined });
+  if (u.diteruskan_pada) lini.push({ label: "Diteruskan ke pemeriksaan dampak", waktu: u.diteruskan_pada, ket: u.rapat_sasaran ? `rapat sasaran ${teksTanggalISO(u.rapat_sasaran)}` : undefined });
   if (u.diputuskan_pada) lini.push({ label: "Diputuskan", waktu: u.diputuskan_pada, ket: [u.diputuskan_oleh, u.keputusan_alasan ? `“${u.keputusan_alasan}”` : ""].filter(Boolean).join(" · ") });
 
   return (
@@ -87,7 +87,7 @@ export default function DetailUsulan({ u, semua, dampak, peran, divisi, peta, ha
         <p className="rounded-lg border border-violet-500/20 bg-violet-500/[0.06] px-3 py-2 text-xs text-violet-200">Masa keberatan sampai {waktu(u.masa_keberatan_sampai)}. Tanpa keberatan, otomatis berlaku.</p>
       )}
       {u.status === "uji_coba" && u.uji_coba_sampai && (
-        <p className="rounded-lg border border-violet-500/20 bg-violet-500/[0.06] px-3 py-2 text-xs text-violet-200">Uji coba sampai {teksTanggalISO(u.uji_coba_sampai)}{ujiSelesai ? " — sudah waktunya dievaluasi." : "."}</p>
+        <p className="rounded-lg border border-violet-500/20 bg-violet-500/[0.06] px-3 py-2 text-xs text-violet-200">Masa uji coba sampai {teksTanggalISO(u.uji_coba_sampai)}{ujiSelesai ? " — sudah waktunya dievaluasi." : "."}</p>
       )}
 
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_260px]">
@@ -95,7 +95,7 @@ export default function DetailUsulan({ u, semua, dampak, peran, divisi, peta, ha
           <Isian label="Masalah">{u.masalah}</Isian>
           <Isian label="Perubahan yang diusulkan">{u.perubahan}</Isian>
           <Isian label="Bagian Pedoman">{u.bagian_pedoman}</Isian>
-          <Isian label="Divisi terdampak">{u.divisi_terdampak.map((d) => DIVISI_LABEL[d] || d).join(", ")}</Isian>
+          <Isian label="Divisi terdampak">{u.divisi_terdampak.map((d) => LABEL_DIVISI_USULAN[d] || DIVISI_LABEL[d] || d).join(", ")}</Isian>
           <Isian label="Sumber">{SUMBER_USULAN.find((s) => s.nilai === u.sumber)?.label || u.sumber} · umur {umurHari(u.dibuat_pada, sekarang)} hari</Isian>
         </dl>
         <div>
@@ -116,7 +116,7 @@ export default function DetailUsulan({ u, semua, dampak, peran, divisi, peta, ha
       {dampak.length > 0 && (
         <div className="space-y-2" data-tabel-dampak>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-sm font-bold text-white">Cek dampak</h3>
+            <h3 className="text-sm font-bold text-white">Pemeriksaan dampak</h3>
             {u.tenggat_dampak && <span className="text-xs text-gray-500">Tenggat {waktu(u.tenggat_dampak)}{u.rapat_sasaran ? ` · rapat sasaran ${teksTanggalISO(u.rapat_sasaran)}` : ""}</span>}
           </div>
           <div className="overflow-x-auto rounded-lg border border-white/10">
@@ -124,7 +124,7 @@ export default function DetailUsulan({ u, semua, dampak, peran, divisi, peta, ha
               <thead><tr className="border-b border-white/10 text-left text-[10.5px] uppercase tracking-wide text-gray-500"><th className="px-3 py-2">Divisi</th><th className="px-3 py-2">Penilaian</th><th className="px-3 py-2">Alasan</th></tr></thead>
               <tbody>{dampak.sort((a, b) => a.divisi.localeCompare(b.divisi)).map((d) => (
                 <tr key={d.divisi} className="border-b border-white/5 last:border-0" data-dampak={d.divisi}>
-                  <td className="px-3 py-2 text-gray-200">{DIVISI_LABEL[d.divisi] || d.divisi}</td>
+                  <td className="px-3 py-2 text-gray-200">{LABEL_DIVISI_USULAN[d.divisi] || DIVISI_LABEL[d.divisi] || d.divisi}</td>
                   <td className="px-3 py-2">{d.nilai ? <Lencana warna={WARNA_DAMPAK[d.nilai as NilaiDampak]}>{LABEL_DAMPAK[d.nilai as NilaiDampak]}</Lencana> : <Lencana warna="kuning">Menunggu</Lencana>}</td>
                   <td className="px-3 py-2 text-gray-400">{d.alasan || "—"}</td>
                 </tr>))}</tbody>
@@ -136,17 +136,17 @@ export default function DetailUsulan({ u, semua, dampak, peran, divisi, peta, ha
       <PesanGalat pesan={galat} />
       <div className="flex flex-wrap gap-2" data-aksi-usulan>
         {bisa(peran, "teruskan_usulan") && u.status === "diajukan" && transisiSah(u.status, "cek_dampak") &&
-          <button type="button" className={kelasTombolUtama} onClick={() => setAksi("teruskan")} data-aksi="teruskan">Teruskan ke cek dampak</button>}
+          <button type="button" className={kelasTombolUtama} onClick={() => setAksi("teruskan")} data-aksi="teruskan">Teruskan ke pemeriksaan dampak</button>}
         {bisa(peran, "isi_dampak") && u.status === "cek_dampak" && dampakTerbuka && dampakSaya.map((d) => (
           <button key={d.divisi} type="button" className={kelasTombolUtama} onClick={() => { setDivisiDampak(d.divisi); setAksi("dampak"); }} data-aksi="isi-dampak" data-divisi={d.divisi}>
-            {d.nilai ? "Ubah" : "Isi"} cek dampak {DIVISI_LABEL[d.divisi]}
+            {d.nilai ? "Ubah" : "Isi"} penilaian dampak {LABEL_DIVISI_USULAN[d.divisi] || DIVISI_LABEL[d.divisi]}
           </button>))}
         {bisa(peran, "putuskan_usulan") && (u.status === "siap_diputuskan" || u.status === "berlaku_darurat") &&
           <button type="button" className={kelasTombolUtama} onClick={() => setAksi("putuskan")} data-aksi="putuskan">Putuskan</button>}
         {bisa(peran, "putuskan_usulan") && ujiSelesai &&
           <button type="button" className={kelasTombolUtama} onClick={() => setAksi("evaluasi")} data-aksi="evaluasi">Evaluasi uji coba</button>}
         {bisa(peran, "teruskan_usulan") && u.status === "ditunda" && transisiSah(u.status, "siap_diputuskan") &&
-          <button type="button" className={kelasTombol} onClick={() => sederhana(() => ajukanUlang(supabase, u.id), `${u.nomor} kembali ke Siap diputuskan.`)} data-aksi="ajukan-ulang">Ajukan ulang</button>}
+          <button type="button" className={kelasTombol} onClick={() => sederhana(() => ajukanUlang(supabase, u.id), `${u.nomor} kembali ke Menunggu keputusan.`)} data-aksi="ajukan-ulang">Ajukan ulang</button>}
         {bisaKeberatan && transisiSah(u.status, "cek_dampak") &&
           <button type="button" className={`${kelasTombol} border-red-500/30 text-red-300`} onClick={() => setAksi("keberatan")} data-aksi="keberatan">Ajukan keberatan</button>}
       </div>
@@ -184,7 +184,7 @@ function DialogTeruskan({ u, peta, hariRapat, onTutup, onSelesai }: { u: Usulan;
     const r = await teruskanUsulan(supabase, u.id, div);
     setSibuk(false);
     if (!r.ok) { setGalat(r.pesan || "Gagal meneruskan."); return; }
-    onSelesai(`${u.nomor} diteruskan ke cek dampak.`);
+    onSelesai(`${u.nomor} diteruskan ke pemeriksaan dampak.`);
   };
   return (
     <Dialog judul={`Teruskan ${u.nomor}`} sub="Leader divisi terpilih menilai dampaknya sebelum rapat." onTutup={onTutup} sibuk={sibuk} data-dialog-usulan="teruskan">
@@ -193,7 +193,7 @@ function DialogTeruskan({ u, peta, hariRapat, onTutup, onSelesai }: { u: Usulan;
           <div className="flex flex-wrap gap-x-4 gap-y-2">{["sosmed", "service", "marketplace", "hr", "semua"].map((d) => (
             <label key={d} className="flex items-center gap-1.5 text-sm text-gray-200"><input type="checkbox" checked={div.includes(d)} onChange={(e) => setDiv(e.target.checked ? [...div, d] : div.filter((x) => x !== d))} />{DIVISI_LABEL[d]}</label>))}</div>
         </fieldset>
-        <p className="rounded-lg bg-white/5 px-3 py-2 text-xs text-gray-300" data-pratinjau-rapat>Rapat sasaran <b>{teksTanggalISO(pra.rapat)}</b> · tenggat cek dampak <b>{teksTanggal(isoWib(pra.tenggatDampak))} 18.00</b> (hari kerja terakhir sebelum rapat, minimal 1 hari kerja dari sekarang).</p>
+        <p className="rounded-lg bg-white/5 px-3 py-2 text-xs text-gray-300" data-pratinjau-rapat>Rapat sasaran <b>{teksTanggalISO(pra.rapat)}</b> · tenggat pemeriksaan dampak <b>{teksTanggal(isoWib(pra.tenggatDampak))} 18.00</b> (hari kerja terakhir sebelum rapat, minimal 1 hari kerja dari sekarang).</p>
         <PesanGalat pesan={galat} />
         <Aksi2 sibuk={sibuk} onTutup={onTutup} label="Teruskan" data="teruskan" />
       </form>
@@ -214,10 +214,10 @@ function DialogDampak({ u, divisi, awal, onTutup, onSelesai }: { u: Usulan; divi
     const r = await isiDampak(supabase, u.id, divisi, nilai, alasan.trim());
     setSibuk(false);
     if (!r.ok) { setGalat(r.pesan || "Gagal menyimpan."); return; }
-    onSelesai(r.data?.status === "siap_diputuskan" ? `Semua divisi sudah menilai — ${u.nomor} siap diputuskan.` : "Penilaian dampak tersimpan.");
+    onSelesai(r.data?.status === "siap_diputuskan" ? `Semua divisi sudah menilai — ${u.nomor} menunggu keputusan.` : "Penilaian dampak tersimpan.");
   };
   return (
-    <Dialog judul={`Cek dampak ${u.nomor}`} sub={`Divisi ${DIVISI_LABEL[divisi] || divisi}${u.tenggat_dampak ? ` · bisa diubah sampai ${waktu(u.tenggat_dampak)}` : ""}`} onTutup={onTutup} sibuk={sibuk} data-dialog-usulan="dampak">
+    <Dialog judul={`Penilaian dampak ${u.nomor}`} sub={`Divisi ${LABEL_DIVISI_USULAN[divisi] || DIVISI_LABEL[divisi] || divisi}${u.tenggat_dampak ? ` · bisa diubah sampai ${waktu(u.tenggat_dampak)}` : ""}`} onTutup={onTutup} sibuk={sibuk} data-dialog-usulan="dampak">
       <form onSubmit={kirim} noValidate className="space-y-4">
         <fieldset className="grid gap-2"><legend className="mb-1 text-xs font-semibold text-gray-400">Penilaian</legend>
           {(["tidak_berdampak", "perlu_penyesuaian", "bertentangan"] as const).map((n) => (
@@ -280,10 +280,10 @@ function DialogKeberatan({ u, onTutup, onSelesai }: { u: Usulan; onTutup: () => 
     const r = await ajukanKeberatan(supabase, u.id, alasan.trim());
     setSibuk(false);
     if (!r.ok) { setGalat(r.pesan || "Gagal menyimpan keberatan."); return; }
-    onSelesai(`Keberatan tercatat — ${u.nomor} pindah ke jalur biasa dan masuk cek dampak.`);
+    onSelesai(`Keberatan tercatat — ${u.nomor} pindah ke jalur biasa dan masuk pemeriksaan dampak.`);
   };
   return (
-    <Dialog judul={`Keberatan atas ${u.nomor}`} sub="Usulan pindah ke jalur biasa dan langsung masuk cek dampak; divisi Anda ikut menilai." onTutup={onTutup} sibuk={sibuk} data-dialog-usulan="keberatan">
+    <Dialog judul={`Keberatan atas ${u.nomor}`} sub="Usulan pindah ke jalur biasa dan langsung masuk pemeriksaan dampak; divisi Anda ikut menilai." onTutup={onTutup} sibuk={sibuk} data-dialog-usulan="keberatan">
       <form onSubmit={kirim} noValidate className="space-y-4">
         <label className={kelasLabel} htmlFor="kb-alasan">Alasan keberatan<textarea id="kb-alasan" className={`${kelasInput} min-h-[76px]`} value={alasan} onChange={(e) => setAlasan(e.target.value)} /></label>
         <PesanGalat pesan={galat} />

@@ -18,6 +18,7 @@ import { useMenuManagement } from "@/components/management/useMenuManagement";
 import { useMenuStruktur } from "@/components/struktur/useMenuStruktur";
 import { useMenuAdsense } from "@/components/adsense/useMenuAdsense";
 import { IKON_ADSENSE } from "@/components/adsense/ikon";
+import { IKON_BANK_IDE_D, useMenuBankIde } from "@/components/management/bankide/useMenuBankIde";
 
 
 
@@ -38,6 +39,8 @@ const { peran: peranMgmt, adaPedoman } = useMenuManagement();
 const lihatStruktur = useMenuStruktur();
 // AdSense: menu hanya tampil bila adsense-1.sql terpasang & karyawan diberi peran di Edit karyawan → Akses AdSense.
 const lihatAdsense = useMenuAdsense();
+// Studio Project (Bank Ide): hanya Anggota Service yang bukan anggota Management; bank-ide.sql belum dipasang → tidak tampil.
+const lihatBankIde = useMenuBankIde(peranMgmt);
 useJebakFokus(modalKeluar, showLogoutModal, () => setShowLogoutModal(false));
 
 
@@ -144,6 +147,8 @@ const navItems = [
       : []),
   // hanyaDesktop: nav bawah ponsel sudah penuh (8 item meluap) → di ponsel AdSense dibuka dari tombol ikon di kepala halaman.
   ...(lihatAdsense ? [{ name: "AdSense", short: "AdSense", href: "/user/adsense", hanyaDesktop: true, icon: IKON_ADSENSE }] : []),
+  // hanyaDesktop: sama dengan AdSense — di ponsel dibuka dari tombol ikon di kepala halaman.
+  ...(lihatBankIde ? [{ name: "Studio Project", short: "Studio", href: "/user/bank-ide", hanyaDesktop: true, icon: <path strokeLinecap="round" strokeLinejoin="round" d={IKON_BANK_IDE_D} /> }] : []),
   ...(lihatStruktur ? [{ name: "Struktur", short: "Struktur", href: "/user/struktur", icon: <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 3h4.5v3.75h-4.5zM12 6.75v3.75M6 10.5h12M6 10.5v2.25M12 10.5v2.25M18 10.5v2.25M3.75 12.75h4.5v3.75h-4.5zM9.75 12.75h4.5v3.75h-4.5zM15.75 12.75h4.5v3.75h-4.5z" /> }] : []),
 ];
 
@@ -166,6 +171,12 @@ return (
         </p>
       </div>
       <div className="flex items-center gap-2.5 shrink-0">
+        {lihatBankIde && (
+          <Link href="/user/bank-ide" aria-label="Studio Project" title="Studio Project" aria-current={pathname.startsWith("/user/bank-ide") ? "page" : undefined}
+            className={`w-8 h-8 rounded-full border flex items-center justify-center ${pathname.startsWith("/user/bank-ide") ? "bg-primer/15 text-primer border-primer/30" : "bg-white/5 text-gray-300 border-white/10"}`} data-pintas-bank-ide>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d={IKON_BANK_IDE_D} /></svg>
+          </Link>
+        )}
         {lihatAdsense && (
           <Link href="/user/adsense" aria-label="AdSense" title="AdSense" aria-current={pathname.startsWith("/user/adsense") ? "page" : undefined}
             className={`w-8 h-8 rounded-full border flex items-center justify-center ${pathname.startsWith("/user/adsense") ? "bg-primer/15 text-primer border-primer/30" : "bg-white/5 text-gray-300 border-white/10"}`}>
