@@ -11,11 +11,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import LoadingLogo from '@/components/LoadingLogo';
 import { useToast } from '@/components/Toast';
-import PemilihPeriode from '@/components/keuangan/PemilihPeriode';
 import FormPendapatan, { type ModeForm } from '@/components/keuangan/pendapatan/FormPendapatan';
 import RingkasanPendapatan from '@/components/keuangan/pendapatan/RingkasanPendapatan';
 import TabelPendapatan from '@/components/keuangan/pendapatan/TabelPendapatan';
 import BelumDipilah from '@/components/keuangan/pendapatan/BelumDipilah';
+import PilihBulan from '@/components/keuangan/pendapatan/PilihBulan';
 import { ambilAkun, ambilKategori, hapusTransaksi } from '@/lib/keuangan/data';
 import { formatDate, periodLabel, rp, toPeriod, todayISO } from '@/lib/keuangan/format';
 import { useKeuangan } from '@/lib/keuangan/konteks';
@@ -128,15 +128,17 @@ export default function PendapatanPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* Judul di barisnya sendiri; bilah alat di bawahnya berukuran tetap (pemilih bulan kiri, tombol kanan)
+          supaya tidak ada yang melompat saat bulan diganti. */}
+      <div className="flex flex-col gap-4">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-white">Pendapatan</h1>
           <p className="mt-1 max-w-2xl text-sm text-gray-400">
             Pemasukan InVisual dari Marketplace/Produk dan Service. Setiap isian langsung tercatat sebagai transaksi pemasukan di buku Keuangan.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <PemilihPeriode periode={periode} onUbah={gantiPeriode} />
+        <div className="flex flex-wrap items-center justify-between gap-2" data-bilah-alat>
+          <PilihBulan periode={periode} onUbah={gantiPeriode} />
           {bolehIsi && (
             <button type="button" onClick={() => bukaBaru('marketplace')} data-catat-pendapatan
               className="inline-flex items-center gap-1.5 rounded-lg bg-primer px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-primer-terang">
