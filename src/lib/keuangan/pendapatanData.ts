@@ -10,7 +10,7 @@ import { fin, jelaskanGalat } from '@/lib/keuangan/klien';
 import { supabase } from '@/lib/supabase';
 import { cariTransaksi } from '@/lib/keuangan/data';
 import {
-  periksaIsianPendapatan, susunCatatan,
+  cariAkun, periksaIsianPendapatan, susunCatatan, tebakJenisAkun,
   type BarisPendapatan, type IsianPendapatan, type Jalur, type Rincian,
 } from '@/lib/keuangan/pendapatan';
 
@@ -71,10 +71,58 @@ export async function muatPendapatan(periode: string): Promise<{ siap: boolean; 
   return { siap, baris: tx.map((t) => ({ ...t, rincian: siap ? peta.get(t.id) ?? null : null })) };
 }
 
+type AkunRingkas = { id: string; name: string; is_active: boolean; sort_order: number };
+
+/**
+ * "Masuk ke" diketik bebas: kembalikan id akun bernama sama (abaikan huruf besar/spasi),
+ * atau buat akun Keuangan baru (jenis ditebak dari nama, mis. "Payoneer" → E-Wallet).
+ * Akun yang pernah dinonaktifkan dipakai lagi dan diaktifkan, karena namanya unik di database.
+ */
+export async function pastikanAkun(nama: string): Promise<string> {
+  const rapi = nama.trim().replace(/\s+/g, ' ');
+  const ambil = async () => {
+    const { data, error } = await fin().from('accounts').select('id, name, is_active, sort_order');
+    if (error) throw new Error(jelaskanGalat(error.message));
+    return (data ?? []) as AkunRingkas[];
+  };
+  const semua = await ambil();
+  const ada = cariAkun(rapi, semua);
+  if (ada) {
+    if (!ada.is_active) {
+      const { error } = await fin().from('accounts').update({ is_active: true }).eq('id', ada.id);
+      if (error) throw new Error(jelaskanGalat(error.message));
+    }
+    return ada.id;
+  }
+  const urutan = semua.reduce((m, a) => Math.max(m, Number(a.sort_order) || 0), 0) + 1;
+  const { data, error } = await fin().from('accounts')
+    .insert({ name: rapi, kind: tebakJenisAkun(rapi), is_active: true, sort_order: urutan })
+    .select('id').single();
+  if (error) {
+    // Dibuat orang lain bersamaan (nama unik): pakai yang sudah ada.
+    if (error.code === '23505') {
+      const lagi = cariAkun(rapi, await ambil());
+      if (lagi) return lagi.id;
+    }
+    throw new Error(jelaskanGalat(error.message));
+  }
+  return String((data as { id: string }).id);
+}
+
+/** Berapa kali tiap akun menerima pemasukan (untuk urutan saran "Masuk ke"). Gagal = kosong. */
+export async function penggunaanAkun(): Promise<Record<string, number>> {
+  const { data, error } = await fin().from('transactions').select('account_id').eq('kind', 'in').limit(5000);
+  if (error) return {};
+  const hitung: Record<string, number> = {};
+  for (const r of (data ?? []) as { account_id: string }[]) hitung[r.account_id] = (hitung[r.account_id] ?? 0) + 1;
+  return hitung;
+}
+
 /** Catat baru (id null) atau ubah/pilah pemasukan yang sudah ada. Mengembalikan id transaksi. */
 export async function simpanPendapatan(i: IsianPendapatan): Promise<string> {
   const salah = periksaIsianPendapatan(i);
   if (salah) throw new Error(salah);
+  const akunId = await pastikanAkun(i.akunNama);
   const { data, error } = await fin().rpc('catat_pendapatan', {
     p_id: i.id,
     p_tanggal: i.tanggal,
@@ -87,7 +135,7 @@ export async function simpanPendapatan(i: IsianPendapatan): Promise<string> {
     p_jumlah: i.jumlah,
     p_kurs: i.mataUang === 'USD' ? i.kurs : null,
     p_kategori: i.kategoriId,
-    p_akun: i.akunId,
+    p_akun: akunId,
     p_catatan: susunCatatan(i),
   });
   if (error) {

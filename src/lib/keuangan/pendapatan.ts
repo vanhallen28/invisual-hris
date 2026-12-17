@@ -6,7 +6,7 @@
 // (pendapatan.sql); uangnya tetap satu baris di finance.transactions.
 // Tidak menyentuh DOM maupun database.
 
-import type { BarisTransaksi, Kategori } from '@/lib/keuangan/tipe';
+import type { Akun, BarisTransaksi, Kategori } from '@/lib/keuangan/tipe';
 
 export type Jalur = 'marketplace' | 'service';
 export type Pembayaran = 'dp' | 'pelunasan' | 'lunas';
@@ -26,7 +26,7 @@ export const SUMBER_SARAN: Record<Jalur, string[]> = {
   service: ['Behance', 'Dribbble', 'Instagram', 'LinkedIn', 'Fiverr', 'Upwork', 'Website', 'Referensi', 'Klien langsung'],
 };
 
-export const BATAS = { sumber: 60, nama: 80, catatan: 300 } as const;
+export const BATAS = { sumber: 60, nama: 80, catatan: 300, akun: 60 } as const;
 
 /** Satu baris finance.income_details. */
 export type Rincian = {
@@ -57,7 +57,8 @@ export type IsianPendapatan = {
   jumlah: number;
   kurs: number;
   kategoriId: string;
-  akunId: string;
+  /** "Masuk ke": nama akun, diketik bebas. Nama baru dibuat sebagai akun Keuangan saat disimpan. */
+  akunNama: string;
   keterangan: string;
 };
 
@@ -109,7 +110,9 @@ export function periksaIsianPendapatan(i: IsianPendapatan): string | null {
   if (!(keRupiah(i.jumlah, i.mataUang, i.kurs) > 0)) return 'Jumlah dalam Rupiah harus lebih besar dari nol.';
   if (susunCatatan(i).length > BATAS.catatan) return 'Catatan maks. 300 karakter.';
   if (!i.kategoriId) return 'Pilih kategori pemasukan.';
-  if (!i.akunId) return 'Pilih akun tujuan uang masuk.';
+  const akun = bersih(i.akunNama);
+  if (!akun) return 'Isi "Masuk ke": akun tujuan uang masuk.';
+  if (akun.length > BATAS.akun) return 'Nama akun "Masuk ke" maks. 60 karakter.';
   return null;
 }
 
@@ -186,7 +189,7 @@ export function tebakDariTransaksi(tx: BarisTransaksi, kategori: Kategori[], kur
   const note = bersih(tx.note);
   const kecil = note.toLowerCase();
   const kata = note.split(' ').filter(Boolean);
-  const dasar = { id: tx.id, tanggal: tx.occurred_on, mataUang: 'IDR' as MataUang, jumlah: tx.amount, kurs, akunId: tx.account_id };
+  const dasar = { id: tx.id, tanggal: tx.occurred_on, mataUang: 'IDR' as MataUang, jumlah: tx.amount, kurs, akunNama: tx.account_name };
 
   const bayar = kata.length ? KATA_BAYAR[kata[0].toLowerCase()] : undefined;
   if (bayar) {
@@ -216,7 +219,7 @@ export function isianDariBaris(b: BarisPendapatan, kursBawaan: number): IsianPen
   };
   return {
     id: b.id, tanggal: b.occurred_on, ...dasar, mataUang: r.mata_uang, jumlah: Number(r.jumlah_asal) || b.amount,
-    kurs: Number(r.kurs) || kursBawaan, kategoriId: b.category_id, akunId: b.account_id,
+    kurs: Number(r.kurs) || kursBawaan, kategoriId: b.category_id, akunNama: b.account_name,
     keterangan: ambilKeterangan(b.note, susunLabel(dasar)),
   };
 }
@@ -281,3 +284,34 @@ export function saranSumber(jalur: Jalur, terpakai: { jalur: string; sumber: str
 /** "$1,250.50" */
 export const usd = (n: number) =>
   '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/* ─────────────── "Masuk ke": akun diketik bebas ─────────────── */
+
+export type JenisAkun = Akun['kind'];
+export const LABEL_JENIS_AKUN: Record<JenisAkun, string> = { cash: 'Kas', bank: 'Bank', ewallet: 'E-Wallet', receivable: 'Piutang' };
+
+/** Kunci pembanding nama akun: tanpa beda huruf besar & spasi ganda ("bca  invisual" = "BCA Invisual"). */
+export const kunciAkun = (nama: string) => bersih(nama).toLowerCase();
+
+/** Akun yang namanya sama (abaikan huruf besar/spasi), bila ada. */
+export function cariAkun<T extends { name: string }>(nama: string, akun: T[]): T | undefined {
+  const k = kunciAkun(nama);
+  return k ? akun.find((a) => kunciAkun(a.name) === k) : undefined;
+}
+
+/** Jenis untuk akun baru, ditebak dari namanya. Bawaan Bank. */
+export function tebakJenisAkun(nama: string): JenisAkun {
+  const n = kunciAkun(nama);
+  if (/\b(kas|cash|tunai)\b/.test(n)) return 'cash';
+  if (/piutang|receivable/.test(n)) return 'receivable';
+  if (/e-?wallet|\b(ovo|gopay|go-pay|dana|shopeepay|shopee pay|linkaja|paypal|payoneer|wise|skrill)\b/.test(n)) return 'ewallet';
+  return 'bank';
+}
+
+/** Saran "Masuk ke": akun yang paling sering menerima pemasukan dulu, lalu urutan akun. */
+export function saranAkun(akun: Akun[], pakai: Record<string, number>): string[] {
+  return akun
+    .map((a, i) => ({ a, i, n: pakai[a.id] ?? 0 }))
+    .sort((x, y) => y.n - x.n || x.i - y.i)
+    .map((x) => x.a.name);
+}

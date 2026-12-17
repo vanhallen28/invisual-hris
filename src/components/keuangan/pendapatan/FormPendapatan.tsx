@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '@/components/Toast';
 import { digits, groupDigits, rp } from '@/lib/keuangan/format';
 import {
-  BATAS, KET_PEMBAYARAN, LABEL_JALUR, LABEL_PEMBAYARAN,
+  BATAS, KET_PEMBAYARAN, LABEL_JALUR, LABEL_JENIS_AKUN, LABEL_PEMBAYARAN, cariAkun, tebakJenisAkun,
   kategoriBawaan, kategoriJalur, keRupiah, periksaIsianPendapatan, rapikanKategori, saranSumber, susunCatatan, usd,
   type IsianPendapatan, type Jalur, type Pembayaran,
 } from '@/lib/keuangan/pendapatan';
@@ -21,6 +21,8 @@ type Props = {
   mode: ModeForm;
   kategori: Kategori[];
   akun: Akun[];
+  /** Nama akun untuk saran "Masuk ke", yang paling sering menerima pemasukan dulu. */
+  saranAkun: string[];
   terpakai: { jalur: string; sumber: string }[];
   /** Catatan transaksi lama (mode pilah), ditampilkan sebagai pengingat. */
   catatanLama?: string;
@@ -41,7 +43,7 @@ const JUDUL: Record<ModeForm, string> = {
 
 const teksUsd = (n: number) => (n ? String(n) : '');
 
-export default function FormPendapatan({ awal, mode, kategori, akun, terpakai, catatanLama, onTutup, onTersimpan }: Props) {
+export default function FormPendapatan({ awal, mode, kategori, akun, saranAkun, terpakai, catatanLama, onTutup, onTersimpan }: Props) {
   const toast = useToast();
   // Kategori di luar jalurnya (mis. diubah lewat tab Transaksi) langsung dirapikan ke kategori jalur.
   const [isian, setIsian] = useState<IsianPendapatan>(() => rapikanKategori(awal, kategori));
@@ -60,6 +62,9 @@ export default function FormPendapatan({ awal, mode, kategori, akun, terpakai, c
   }, [menyimpan, onTutup]);
 
   const pilihanKategori = kategoriJalur(isian.jalur, kategori);
+  // Nama "Masuk ke" yang belum ada di akun Keuangan → akan dibuat saat disimpan.
+  const namaAkun = isian.akunNama.trim().replace(/\s+/g, ' ');
+  const akunBaru = namaAkun && !cariAkun(namaAkun, akun) ? namaAkun : '';
   const saran = useMemo(() => saranSumber(isian.jalur, terpakai), [isian.jalur, terpakai]);
   const nilaiRp = keRupiah(isian.jumlah, isian.mataUang, isian.kurs);
   const catatan = isian.sumber.trim() ? susunCatatan(isian) : '';
@@ -224,9 +229,16 @@ export default function FormPendapatan({ awal, mode, kategori, akun, terpakai, c
 
           <div>
             <label className={KELAS_LABEL} htmlFor="pdp-akun">Masuk ke</label>
-            <select id="pdp-akun" value={isian.akunId} onChange={(e) => ubah({ akunId: e.target.value })} className={KELAS_ISIAN}>
-              {akun.map((a) => <option key={a.id} value={a.id} className="bg-kartu">{a.name}</option>)}
-            </select>
+            <input id="pdp-akun" list="saran-akun-masuk" value={isian.akunNama} maxLength={BATAS.akun} autoComplete="off"
+              onChange={(e) => ubah({ akunNama: e.target.value })} placeholder="mis. BCA Invisual, Payoneer" className={KELAS_ISIAN} />
+            <datalist id="saran-akun-masuk">
+              {saranAkun.map((n) => <option key={n} value={n} />)}
+            </datalist>
+            <p className={KELAS_BANTU} data-ket-akun>
+              {akunBaru
+                ? <>Akun baru <span className="font-semibold text-gray-300">{akunBaru}</span> ({LABEL_JENIS_AKUN[tebakJenisAkun(akunBaru)]}) dibuat saat disimpan.</>
+                : 'Ketik bebas atau pilih yang pernah dipakai.'}
+            </p>
           </div>
 
           <div>

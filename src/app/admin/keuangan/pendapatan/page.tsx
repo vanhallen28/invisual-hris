@@ -20,10 +20,10 @@ import { ambilAkun, ambilKategori, hapusTransaksi } from '@/lib/keuangan/data';
 import { formatDate, periodLabel, rp, toPeriod, todayISO } from '@/lib/keuangan/format';
 import { useKeuangan } from '@/lib/keuangan/konteks';
 import {
-  isianDariBaris, kategoriBawaan, ringkasPendapatan, tebakDariTransaksi,
+  isianDariBaris, kategoriBawaan, ringkasPendapatan, saranAkun, tebakDariTransaksi,
   type BarisPendapatan, type IsianPendapatan, type Jalur,
 } from '@/lib/keuangan/pendapatan';
-import { PESAN_BELUM_AKTIF, kursBawaan, muatPendapatan, sumberTerpakai } from '@/lib/keuangan/pendapatanData';
+import { PESAN_BELUM_AKTIF, kursBawaan, muatPendapatan, penggunaanAkun, sumberTerpakai } from '@/lib/keuangan/pendapatanData';
 import type { Akun, Kategori } from '@/lib/keuangan/tipe';
 
 type Form = { isian: IsianPendapatan; mode: ModeForm; catatanLama?: string };
@@ -35,6 +35,7 @@ export default function PendapatanPage() {
   const [periode, setPeriode] = useState(toPeriod(todayISO()));
   const [kategori, setKategori] = useState<Kategori[]>([]);
   const [akun, setAkun] = useState<Akun[]>([]);
+  const [pakaiAkun, setPakaiAkun] = useState<Record<string, number>>({});
   const [kurs, setKurs] = useState(16000);
   const [terpakai, setTerpakai] = useState<{ jalur: string; sumber: string }[]>([]);
   const [memuatMaster, setMemuatMaster] = useState(true);
@@ -49,9 +50,9 @@ export default function PendapatanPage() {
     let hidup = true;
     (async () => {
       try {
-        const [k, a, kr, t] = await Promise.all([ambilKategori(), ambilAkun(), kursBawaan(), sumberTerpakai()]);
+        const [k, a, kr, t, pa] = await Promise.all([ambilKategori(), ambilAkun(), kursBawaan(), sumberTerpakai(), penggunaanAkun()]);
         if (!hidup) return;
-        setKategori(k); setAkun(a); setKurs(kr); setTerpakai(t);
+        setKategori(k); setAkun(a); setKurs(kr); setTerpakai(t); setPakaiAkun(pa);
       } catch (e: unknown) {
         if (hidup) setGalat(e instanceof Error ? e.message : String(e));
       } finally {
@@ -78,10 +79,12 @@ export default function PendapatanPage() {
 
   const baris = useMemo(() => data?.baris ?? [], [data]);
   const ringkas = useMemo(() => ringkasPendapatan(baris), [baris]);
+  const daftarAkun = useMemo(() => saranAkun(akun, pakaiAkun), [akun, pakaiAkun]);
   const siap = !!data?.siap;
-  const bolehIsi = bisaTulis && siap && kategori.some((k) => k.kind === 'in') && akun.length > 0;
+  const bolehIsi = bisaTulis && siap && kategori.some((k) => k.kind === 'in');
 
-  const akunBawaan = () => (akun.find((a) => a.kind === 'bank') ?? akun[0])?.id ?? '';
+  // "Masuk ke" bawaan: akun yang paling sering menerima pemasukan (di produksi: Bank).
+  const akunBawaan = () => daftarAkun[0] ?? '';
   const tanggalBawaan = () => {
     const hariIni = todayISO();
     return toPeriod(hariIni) === periode ? hariIni : `${periode}-01`;
@@ -91,7 +94,7 @@ export default function PendapatanPage() {
     mode: 'baru',
     isian: {
       id: null, tanggal: tanggalBawaan(), jalur, sumber: '', akunProduk: '', klien: '', pembayaran: '',
-      mataUang: 'IDR', jumlah: 0, kurs, kategoriId: kategoriBawaan(jalur, kategori), akunId: akunBawaan(), keterangan: '',
+      mataUang: 'IDR', jumlah: 0, kurs, kategoriId: kategoriBawaan(jalur, kategori), akunNama: akunBawaan(), keterangan: '',
     },
   });
   const bukaUbah = (b: BarisPendapatan) => {
@@ -104,6 +107,8 @@ export default function PendapatanPage() {
     setForm(null);
     muatUlang();
     sumberTerpakai().then(setTerpakai);
+    // Akun "Masuk ke" yang baru diketik ikut jadi saran berikutnya.
+    Promise.all([ambilAkun(), penggunaanAkun()]).then(([a, pa]) => { setAkun(a); setPakaiAkun(pa); }).catch(() => {});
   };
 
   const hapus = async (b: BarisPendapatan) => {
@@ -180,7 +185,7 @@ export default function PendapatanPage() {
 
       {form && (
         <FormPendapatan awal={form.isian} mode={form.mode} catatanLama={form.catatanLama}
-          kategori={kategori} akun={akun} terpakai={terpakai}
+          kategori={kategori} akun={akun} saranAkun={daftarAkun} terpakai={terpakai}
           onTutup={() => setForm(null)} onTersimpan={tersimpan} />
       )}
     </div>
