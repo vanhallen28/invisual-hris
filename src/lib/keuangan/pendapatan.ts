@@ -120,6 +120,27 @@ const RE_MARKET = /market/i;
 const RE_PRODUK = /produk|penjualan/i;
 
 /**
+ * Kategori buku yang boleh dipilih di halaman Pendapatan: hanya kategori pendapatan InVisual
+ * sesuai jalurnya. Service → "Pendapatan Jasa"; Marketplace/Produk → "Pendapatan Market" lalu
+ * "Penjualan Produk". Bunga, Lain-lain, dan kategori lain tidak ditawarkan di sini (tetap ada di
+ * tab Transaksi). Bila tidak ada yang cocok, semua kategori pemasukan ditampilkan agar form tidak buntu.
+ */
+export function kategoriJalur(jalur: Jalur, kategori: Kategori[]): Kategori[] {
+  const masuk = kategori.filter((k) => k.kind === 'in');
+  const cocok = jalur === 'service'
+    ? masuk.filter((k) => RE_JASA.test(k.name))
+    : [...masuk.filter((k) => RE_MARKET.test(k.name)), ...masuk.filter((k) => !RE_MARKET.test(k.name) && RE_PRODUK.test(k.name))];
+  return cocok.length ? cocok : masuk;
+}
+
+/** Kategori isian dirapikan: bila di luar pilihan jalurnya, diganti kategori bawaan jalur. */
+export function rapikanKategori(i: IsianPendapatan, kategori: Kategori[]): IsianPendapatan {
+  const pilihan = kategoriJalur(i.jalur, kategori);
+  if (pilihan.some((k) => k.id === i.kategoriId)) return i;
+  return { ...i, kategoriId: kategoriBawaan(i.jalur, kategori, i.kategoriId) };
+}
+
+/**
  * Kategori pemasukan yang cocok untuk jalur:
  * Service → "Pendapatan Jasa"; Marketplace → kategori sekarang bila sudah Market/Produk,
  * selain itu "Pendapatan Market", lalu "Penjualan Produk".

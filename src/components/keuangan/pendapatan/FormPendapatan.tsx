@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 import { digits, groupDigits, rp } from '@/lib/keuangan/format';
 import {
   BATAS, KET_PEMBAYARAN, LABEL_JALUR, LABEL_PEMBAYARAN,
-  kategoriBawaan, keRupiah, periksaIsianPendapatan, saranSumber, susunCatatan, usd,
+  kategoriBawaan, kategoriJalur, keRupiah, periksaIsianPendapatan, rapikanKategori, saranSumber, susunCatatan, usd,
   type IsianPendapatan, type Jalur, type Pembayaran,
 } from '@/lib/keuangan/pendapatan';
 import { simpanPendapatan } from '@/lib/keuangan/pendapatanData';
@@ -43,7 +43,8 @@ const teksUsd = (n: number) => (n ? String(n) : '');
 
 export default function FormPendapatan({ awal, mode, kategori, akun, terpakai, catatanLama, onTutup, onTersimpan }: Props) {
   const toast = useToast();
-  const [isian, setIsian] = useState<IsianPendapatan>(awal);
+  // Kategori di luar jalurnya (mis. diubah lewat tab Transaksi) langsung dirapikan ke kategori jalur.
+  const [isian, setIsian] = useState<IsianPendapatan>(() => rapikanKategori(awal, kategori));
   const [teksJumlah, setTeksJumlah] = useState(awal.mataUang === 'USD' ? teksUsd(awal.jumlah) : '');
   const [menyimpan, setMenyimpan] = useState(false);
   const [salah, setSalah] = useState('');
@@ -58,7 +59,7 @@ export default function FormPendapatan({ awal, mode, kategori, akun, terpakai, c
     return () => window.removeEventListener('keydown', tekan);
   }, [menyimpan, onTutup]);
 
-  const kategoriMasuk = kategori.filter((k) => k.kind === 'in');
+  const pilihanKategori = kategoriJalur(isian.jalur, kategori);
   const saran = useMemo(() => saranSumber(isian.jalur, terpakai), [isian.jalur, terpakai]);
   const nilaiRp = keRupiah(isian.jumlah, isian.mataUang, isian.kurs);
   const catatan = isian.sumber.trim() ? susunCatatan(isian) : '';
@@ -230,10 +231,15 @@ export default function FormPendapatan({ awal, mode, kategori, akun, terpakai, c
 
           <div>
             <label className={KELAS_LABEL} htmlFor="pdp-kategori">Kategori buku</label>
-            <select id="pdp-kategori" value={isian.kategoriId} onChange={(e) => ubah({ kategoriId: e.target.value })} className={KELAS_ISIAN}>
-              {kategoriMasuk.map((k) => <option key={k.id} value={k.id} className="bg-kartu">{k.name}</option>)}
-            </select>
-            <p className={KELAS_BANTU}>Dipakai di Ringkasan &amp; Laporan.</p>
+            {pilihanKategori.length === 1 ? (
+              // Hanya satu kategori untuk jalur ini (Service → Pendapatan Jasa): ditampilkan, tidak perlu dipilih.
+              <p id="pdp-kategori" className={`${KELAS_ISIAN} cursor-default text-gray-300`} data-kategori-buku>{pilihanKategori[0].name}</p>
+            ) : (
+              <select id="pdp-kategori" value={isian.kategoriId} onChange={(e) => ubah({ kategoriId: e.target.value })} className={KELAS_ISIAN} data-kategori-buku>
+                {pilihanKategori.map((k) => <option key={k.id} value={k.id} className="bg-kartu">{k.name}</option>)}
+              </select>
+            )}
+            <p className={KELAS_BANTU}>Mengikuti jalur. Dipakai di Ringkasan &amp; Laporan.</p>
           </div>
 
           <div>
