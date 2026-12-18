@@ -20,7 +20,7 @@ import { ambilAkun, ambilKategori, hapusTransaksi } from '@/lib/keuangan/data';
 import { formatDate, periodLabel, rp, toPeriod, todayISO } from '@/lib/keuangan/format';
 import { useKeuangan } from '@/lib/keuangan/konteks';
 import {
-  isianDariBaris, kategoriBawaan, ringkasPendapatan, saranAkun, tebakDariTransaksi,
+  isianDariBaris, isianDariInduk, kategoriBawaan, ringkasPendapatan, saranAkun, tebakDariTransaksi,
   type BarisPendapatan, type IsianPendapatan, type Jalur,
 } from '@/lib/keuangan/pendapatan';
 import { PESAN_BELUM_AKTIF, kursBawaan, muatPendapatan, penggunaanAkun, sumberTerpakai } from '@/lib/keuangan/pendapatanData';
@@ -111,6 +111,13 @@ export default function PendapatanPage() {
     Promise.all([ambilAkun(), penggunaanAkun()]).then(([a, pa]) => { setAkun(a); setPakaiAkun(pa); }).catch(() => {});
   };
 
+  // Baris yang ditambah langsung di tabel: muat ulang angka, saran sumber & akun; baris isian tetap terbuka.
+  const barisTersimpan = () => {
+    muatUlang();
+    sumberTerpakai().then(setTerpakai);
+    Promise.all([ambilAkun(), penggunaanAkun()]).then(([a, pa]) => { setAkun(a); setPakaiAkun(pa); }).catch(() => {});
+  };
+
   const hapus = async (b: BarisPendapatan) => {
     const ya = await toast.konfirmasi(
       `Hapus pendapatan ${b.note || ''} ${rp(b.amount)} (${formatDate(b.occurred_on)})? Transaksinya juga hilang dari buku Keuangan.`,
@@ -174,7 +181,9 @@ export default function PendapatanPage() {
           <BelumDipilah baris={belum} bisaPilah={bisaTulis && siap} onPilah={bukaPilah} />
           {(['marketplace', 'service'] as const).map((j) => (
             <TabelPendapatan key={j} jalur={j} baris={perJalur(j)} bisaTulis={bolehIsi} sedangHapus={sedangHapus}
-              onTambah={() => bukaBaru(j)} onUbah={bukaUbah} onHapus={hapus} />
+              onTambah={() => bukaBaru(j)} onUbah={bukaUbah} onHapus={hapus}
+              buatBaris={(induk) => isianDariInduk(induk, tanggalBawaan(), kurs, kategori)}
+              akun={akun} saranAkun={daftarAkun} terpakai={terpakai} onBarisTersimpan={barisTersimpan} />
           ))}
           {!bisaTulis && (
             <p className="text-center text-[12.5px] text-gray-500">Peran Anda hanya bisa melihat, jadi tombol pencatatan disembunyikan.</p>

@@ -2,12 +2,15 @@
 // Daftar pemasukan satu jalur (Marketplace/Produk atau Service) di bulan terpilih.
 'use client';
 
+import { useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
+import BarisIsi from '@/components/keuangan/pendapatan/BarisIsi';
 import { formatDate, rp } from '@/lib/keuangan/format';
 import {
   LABEL_JALUR, LABEL_PEMBAYARAN, ambilKeterangan, susunLabel, usd,
-  type BarisPendapatan, type Jalur, type Pembayaran,
+  type BarisPendapatan, type IsianPendapatan, type Jalur, type Pembayaran,
 } from '@/lib/keuangan/pendapatan';
+import type { Akun } from '@/lib/keuangan/tipe';
 
 type Props = {
   jalur: Jalur;
@@ -17,6 +20,12 @@ type Props = {
   onTambah: () => void;
   onUbah: (b: BarisPendapatan) => void;
   onHapus: (b: BarisPendapatan) => void;
+  /** Isian baris baru yang disalin dari induk (baris terbaru). Null = tidak bisa tambah baris langsung. */
+  buatBaris: (induk: BarisPendapatan) => IsianPendapatan | null;
+  akun: Akun[];
+  saranAkun: string[];
+  terpakai: { jalur: string; sumber: string }[];
+  onBarisTersimpan: () => void;
 };
 
 const keterangan = (b: BarisPendapatan) => {
@@ -26,9 +35,14 @@ const keterangan = (b: BarisPendapatan) => {
   }));
 };
 
-export default function TabelPendapatan({ jalur, baris, bisaTulis, sedangHapus, onTambah, onUbah, onHapus }: Props) {
+export default function TabelPendapatan({
+  jalur, baris, bisaTulis, sedangHapus, onTambah, onUbah, onHapus, buatBaris, akun, saranAkun, terpakai, onBarisTersimpan,
+}: Props) {
   const total = baris.reduce((s, b) => s + b.amount, 0);
   const service = jalur === 'service';
+  // Baris isian langsung: induk = pemasukan terbaru di tabel ini (baris pertama, urut tanggal terbaru).
+  const [barisAwal, setBarisAwal] = useState<IsianPendapatan | null>(null);
+  const bukaBaris = () => { if (baris[0]) setBarisAwal(buatBaris(baris[0])); };
 
   return (
     <section className="flex flex-col gap-2.5" data-tabel={jalur} aria-labelledby={`judul-tabel-${jalur}`}>
@@ -48,6 +62,7 @@ export default function TabelPendapatan({ jalur, baris, bisaTulis, sedangHapus, 
       {baris.length === 0 ? (
         <div className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-[13px] text-gray-500">
           {service ? 'Belum ada pembayaran service di bulan ini.' : 'Belum ada penjualan marketplace/produk di bulan ini.'}
+          {bisaTulis && <span className="mt-1 block text-[12px]">Catat yang pertama lewat tombol Catat di atas; berikutnya bisa ditambah langsung di tabel.</span>}
         </div>
       ) : (
         <div className="relative overflow-x-auto rounded-xl border border-white/10 bg-white/[0.03]">
@@ -105,10 +120,23 @@ export default function TabelPendapatan({ jalur, baris, bisaTulis, sedangHapus, 
                   </tr>
                 );
               })}
+              {barisAwal && (
+                <BarisIsi awal={barisAwal} akun={akun} saranAkun={saranAkun} terpakai={terpakai}
+                  onTersimpan={onBarisTersimpan} onTutup={() => setBarisAwal(null)} />
+              )}
             </tbody>
           </table>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-3">
-            <span className="text-[12px] text-gray-500">{baris.length} pemasukan</span>
+            <span className="flex flex-wrap items-center gap-3 text-[12px] text-gray-500">
+              {baris.length} pemasukan
+              {bisaTulis && !barisAwal && (
+                <button type="button" onClick={bukaBaris} data-tambah-baris={jalur}
+                  title="Tambah pemasukan langsung di tabel, disalin dari baris terbaru"
+                  className="inline-flex items-center gap-1 rounded-md border border-dashed border-white/20 px-2.5 py-1 text-[12px] font-semibold text-gray-300 transition-colors hover:border-white/40 hover:text-white">
+                  <Plus size={13} /> Tambah baris
+                </button>
+              )}
+            </span>
             <span className="text-[13px] font-bold text-white tabular-nums">Total {rp(total)}</span>
           </div>
         </div>

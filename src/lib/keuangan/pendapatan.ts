@@ -315,3 +315,26 @@ export function saranAkun(akun: Akun[], pakai: Record<string, number>): string[]
     .sort((x, y) => y.n - x.n || x.i - y.i)
     .map((x) => x.a.name);
 }
+
+/* ─────────────── Tambah baris langsung di tabel (dari "induk") ─────────────── */
+
+/**
+ * Isian baris baru di tabel, disalin dari baris induk (pemasukan terbaru di tabel itu):
+ * sumber, akun/produk atau klien, pembayaran, "Masuk ke", mata uang, kurs, dan kategori buku ikut;
+ * jumlah & keterangan dikosongkan. Tanggal diberikan pemanggil (hari ini bila bulan berjalan).
+ */
+export function isianDariInduk(induk: BarisPendapatan, tanggal: string, kurs: number, kategori: Kategori[]): IsianPendapatan | null {
+  const r = induk.rincian;
+  if (!r) return null;
+  return rapikanKategori({
+    id: null, tanggal, jalur: r.jalur, sumber: r.sumber,
+    akunProduk: r.jalur === 'marketplace' ? r.akun_produk ?? '' : '',
+    klien: r.jalur === 'service' ? r.klien ?? '' : '',
+    pembayaran: r.jalur === 'service' ? ((r.pembayaran ?? '') as Pembayaran | '') : '',
+    mataUang: r.mata_uang, jumlah: 0, kurs: Number(r.kurs) || kurs,
+    kategoriId: induk.category_id, akunNama: induk.account_name, keterangan: '',
+  }, kategori);
+}
+
+/** Setelah satu baris tersimpan: baris berikutnya mewarisi semuanya kecuali jumlah & keterangan. */
+export const barisBerikutnya = (i: IsianPendapatan): IsianPendapatan => ({ ...i, id: null, jumlah: 0, keterangan: '' });
