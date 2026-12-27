@@ -150,13 +150,28 @@ export function langgananJatuhTempo(subs: Langganan[], periode: string, kursUsd:
   return out.sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.nama.localeCompare(b.nama, 'id'));
 }
 
-/** Keterangan transaksi langganan, mis. "Langganan · Figma Pro ($15 × 17.000)". */
-export function catatanLangganan(j: JatuhTempo): string {
+/** Jumlah asli langganan dalam mata uangnya, mis. "$15" atau "16,65 Euro". */
+export const teksJumlahAsal = (j: Pick<JatuhTempo, 'jenis' | 'jumlahAsal' | 'mataUang'>) =>
+  j.jenis === 'USD' ? `$${j.jumlahAsal.toLocaleString('en-US')}` : `${j.jumlahAsal.toLocaleString('id-ID')} ${j.mataUang}`;
+
+/**
+ * Keterangan transaksi langganan, mis. "Langganan · Figma Pro ($15 × 17.000)".
+ * `kurs` = kurs yang dipakai saat mencatat (diisi manual di tab Pengeluaran); bawaan: kurs Pengaturan.
+ */
+export function catatanLangganan(j: JatuhTempo, kurs: number | null = j.kurs): string {
   const dasar = `Langganan · ${j.nama}`;
   if (j.jenis === 'IDR') return dasar;
-  const asal = j.jenis === 'USD' ? `$${j.jumlahAsal.toLocaleString('en-US')}` : `${j.jumlahAsal.toLocaleString('id-ID')} ${j.mataUang}`;
-  return j.kurs ? `${dasar} (${asal} × ${j.kurs.toLocaleString('id-ID')})` : `${dasar} (${asal})`;
+  const asal = teksJumlahAsal(j);
+  return kurs && kurs > 0 ? `${dasar} (${asal} × ${kurs.toLocaleString('id-ID')})` : `${dasar} (${asal})`;
 }
+
+/** Rupiah dari jumlah valuta asing × kurs (dibulatkan); null bila kurs belum diisi. */
+export const rupiahDariKurs = (jumlahAsal: number, kurs: number | null | undefined): number | null =>
+  kurs && kurs > 0 && jumlahAsal > 0 ? Math.round(jumlahAsal * kurs) : null;
+
+/** Kurs yang tersirat dari transaksi yang sudah dicatat (Rp ÷ jumlah asal), dibulatkan ke rupiah. */
+export const kursDariJumlah = (rupiah: number, jumlahAsal: number): number | null =>
+  rupiah > 0 && jumlahAsal > 0 ? Math.round(rupiah / jumlahAsal) : null;
 
 /* ─────────────── Payroll ─────────────── */
 
