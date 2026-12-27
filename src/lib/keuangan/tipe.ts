@@ -36,6 +36,10 @@ export type Transaksi = {
 export type BarisTransaksi = Transaksi & {
   category_name: string;
   account_name: string;
+  /** Penanda asal (mis. "payroll:<id>", "langganan:<id>", "salin:<id>"). Null untuk catatan biasa. */
+  source_ref?: string | null;
+  /** Baris/bulan pelengkap source_ref (langganan: "YYYY-MM"). */
+  source_line?: string | null;
 };
 
 export type TotalPeriode = { masuk: number; keluar: number; bersih: number };

@@ -17,7 +17,7 @@ import type {
 } from '@/lib/keuangan/tipe';
 
 const PILIH_TX =
-  'id, occurred_on, kind, category_id, account_id, amount, note, source, categories(name), accounts(name)';
+  'id, occurred_on, kind, category_id, account_id, amount, note, source, source_ref, source_line, categories(name), accounts(name)';
 
 const angka = (v: unknown) =>
   typeof v === 'number' ? v : parseFloat(String(v ?? '0')) || 0;
@@ -43,6 +43,8 @@ function petakan(r: Record<string, unknown>): BarisTransaksi {
     source: r.source === 'import' ? 'import' : 'manual',
     category_name: namaRelasi(r.categories),
     account_name: namaRelasi(r.accounts),
+    source_ref: r.source_ref == null ? null : String(r.source_ref),
+    source_line: r.source_line == null ? null : String(r.source_line),
   };
 }
 
@@ -131,6 +133,80 @@ export async function simpanTransaksi(f: IsianTransaksi): Promise<void> {
     .insert({ ...f, note: f.note.trim(), source: 'manual', created_by: session?.user?.id ?? null });
 
   if (error) throw new Error(jelaskanGalat(error.message));
+}
+
+/** Mengubah satu transaksi (dari baris yang diubah langsung di tabel). Asal/penanda sumber tidak diubah. */
+export async function ubahTransaksi(id: string, f: IsianTransaksi): Promise<void> {
+  const salah = periksaIsian(f);
+  if (salah) throw new Error(salah);
+  const { data, error } = await fin()
+    .from('transactions')
+    .update({
+      occurred_on: f.occurred_on, kind: f.kind, category_id: f.category_id,
+      account_id: f.account_id, amount: f.amount, note: f.note.trim(),
+    })
+    .eq('id', id)
+    .select('id');
+  if (error) throw new Error(jelaskanGalat(error.message));
+  if (!data || data.length === 0) throw new Error('Transaksi tidak ditemukan atau Anda tidak boleh mengubahnya.');
+}
+
+/** Galat khusus: transaksi untuk sumber ini (periode payroll / langganan bulan itu) sudah ada. */
+export const SUDAH_TERCATAT = 'SUDAH_TERCATAT';
+
+/**
+ * Mencatat transaksi yang berasal dari Payroll / Corporate Vault (source = 'import').
+ * Indeks unik database (source, source_ref, source_line) mencegah dobel — bila
+ * sudah ada, dilempar Error(SUDAH_TERCATAT).
+ */
+export async function catatTertaut(f: IsianTransaksi, ref: string, line: string | null): Promise<void> {
+  const salah = periksaIsian(f);
+  if (salah) throw new Error(salah);
+  const { data: { session } } = await supabase.auth.getSession();
+  const { error } = await fin()
+    .from('transactions')
+    .insert({
+      ...f, note: f.note.trim(), source: 'import', source_ref: ref, source_line: line,
+      created_by: session?.user?.id ?? null,
+    });
+  if (error) {
+    if (error.code === '23505' || /duplicate key|transactions_source_uniq/i.test(error.message)) throw new Error(SUDAH_TERCATAT);
+    throw new Error(jelaskanGalat(error.message));
+  }
+}
+
+/**
+ * Menyalin beberapa pengeluaran sekaligus (satu perintah: semua tersimpan atau tidak sama sekali).
+ * Tetap source = 'manual'; source_ref = refAsal supaya tidak tersalin dua kali.
+ */
+export async function salinTransaksi(isi: { isian: IsianTransaksi; refAsal: string }[]): Promise<number> {
+  for (const x of isi) {
+    const salah = periksaIsian(x.isian);
+    if (salah) throw new Error(`${x.isian.note || 'Pengeluaran'}: ${salah}`);
+  }
+  if (!isi.length) return 0;
+  const { data: { session } } = await supabase.auth.getSession();
+  const oleh = session?.user?.id ?? null;
+  const { error } = await fin()
+    .from('transactions')
+    .insert(isi.map((x) => ({
+      ...x.isian, note: x.isian.note.trim(), source: 'manual', source_ref: x.refAsal, created_by: oleh,
+    })));
+  if (error) throw new Error(jelaskanGalat(error.message));
+  return isi.length;
+}
+
+/** Id transaksi yang punya rincian Pendapatan (diubah lewat tab Pendapatan, bukan di tabel Transaksi). */
+export async function idBerdetailPendapatan(ids: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (let i = 0; i < ids.length; i += 100) {
+    const potong = ids.slice(i, i + 100);
+    const { data, error } = await fin().from('income_details').select('transaction_id').in('transaction_id', potong);
+    // Tabel rincian belum ada / tidak terbaca → jangan kunci apa pun (perilaku lama).
+    if (error) return new Set();
+    for (const r of (data ?? []) as { transaction_id: string }[]) out.add(String(r.transaction_id));
+  }
+  return out;
 }
 
 export async function hapusTransaksi(id: string): Promise<void> {

@@ -6,17 +6,19 @@ import LoadingLogo from '@/components/LoadingLogo';
 import FilterTransaksi, { type NilaiSaringan } from '@/components/keuangan/FilterTransaksi';
 import FormTransaksi from '@/components/keuangan/FormTransaksi';
 import TabelTransaksi from '@/components/keuangan/TabelTransaksi';
-import { ambilAkun, ambilKategori, cariTransaksi } from '@/lib/keuangan/data';
+import { ambilAkun, ambilKategori, cariTransaksi, idBerdetailPendapatan } from '@/lib/keuangan/data';
 import { todayISO, toPeriod } from '@/lib/keuangan/format';
 import { useKeuangan } from '@/lib/keuangan/konteks';
 import type { Akun, BarisTransaksi, Kategori } from '@/lib/keuangan/tipe';
 
 export default function KeuanganTransaksiPage() {
-  const { bisaTulis } = useKeuangan();
+  const { bisaTulis, peran } = useKeuangan();
 
   const [kategori, setKategori] = useState<Kategori[]>([]);
   const [akun, setAkun] = useState<Akun[]>([]);
   const [baris, setBaris] = useState<BarisTransaksi[]>([]);
+  // Pemasukan berdetail Pendapatan diubah lewat tab Pendapatan (agar rinciannya tetap cocok).
+  const [terkunci, setTerkunci] = useState<Set<string>>(new Set());
 
   const [memuatMaster, setMemuatMaster] = useState(true);
   const [memuatBaris, setMemuatBaris] = useState(true);
@@ -49,8 +51,10 @@ export default function KeuanganTransaksiPage() {
   }, []);
 
   // Daftar transaksi ikut berubah setiap saringan berubah.
-  const muatBaris = useCallback(async () => {
-    setMemuatBaris(true);
+  // diam = muat ulang tanpa layar memuat (setelah mengubah/menambah baris langsung di tabel,
+  // supaya baris isian yang sedang terbuka tidak ikut tertutup).
+  const muatBaris = useCallback(async (diam = false) => {
+    if (!diam) setMemuatBaris(true);
     try {
       const data = await cariTransaksi({
         periode: saring.semuaBulan ? undefined : saring.periode,
@@ -59,6 +63,7 @@ export default function KeuanganTransaksiPage() {
         cari: saring.cari.trim() || undefined,
       });
       setBaris(data);
+      setTerkunci(await idBerdetailPendapatan(data.filter((b) => b.kind === 'in').map((b) => b.id)));
       setGalat('');
     } catch (e: unknown) {
       setGalat(e instanceof Error ? e.message : String(e));
@@ -67,6 +72,7 @@ export default function KeuanganTransaksiPage() {
   }, [saring]);
 
   useEffect(() => { muatBaris(); }, [muatBaris]);
+  const muatDiam = useCallback(() => { void muatBaris(true); }, [muatBaris]);
 
   return (
     <div>
@@ -104,7 +110,16 @@ export default function KeuanganTransaksiPage() {
                 <LoadingLogo size={36} text="Memuat transaksi" />
               </div>
             ) : (
-              <TabelTransaksi baris={baris} bisaTulis={bisaTulis} onBerubah={muatBaris} />
+              <TabelTransaksi
+                baris={baris}
+                bisaTulis={bisaTulis}
+                onBerubah={muatDiam}
+                kategori={kategori}
+                akun={akun}
+                periodeTambah={saring.semuaBulan ? toPeriod(todayISO()) : saring.periode}
+                terkunci={terkunci}
+                bolehHapusImpor={peran === 'admin'}
+              />
             )}
           </div>
         </>
